@@ -123,9 +123,9 @@
         <h2 id="skill-title">Skill building (H2014)</h2>
         <form id="skill-form" autocomplete="off">
           <div class="field">
-            <label for="skill-note">Skill Building Activities or General Summary</label>
-            <textarea id="skill-note" aria-describedby="skill-help" spellcheck="false" placeholder="Paste the skill-building text here." required></textarea>
-            <span id="skill-help" class="hint">Paste Skill Building Activities from a respite report or General Summary from a behavior coaching or mentoring note. The audit checks the target skill, staff support, support level, and observed outcome.</span>
+            <label for="skill-note">Skill-building activities</label>
+            <textarea id="skill-note" aria-describedby="skill-help" spellcheck="false" placeholder="Paste the skill-building activities here." required></textarea>
+            <span id="skill-help" class="hint">Paste the Skill Building Activities box. The audit checks the target skill, staff support, support level, and observed outcome.</span>
           </div>
           <div class="actions">
             <button type="submit" class="primary">Audit skill building</button>
@@ -520,7 +520,7 @@
       },
       {
         id: 'skill',
-        audit: (sections, raw) => skillAudit(sections, raw, Object.hasOwn(sections, 'general') ? 'general' : 'skills'),
+        audit: skillAudit,
         sample: 'Staff offered practice in wiping the table. Staff demonstrated a step and gave one verbal reminder. The member wiped their place setting and left the rest of the table unfinished.'
       }
     ];

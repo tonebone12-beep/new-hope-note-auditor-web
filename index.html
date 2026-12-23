@@ -42,6 +42,11 @@
     .results-title { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
     .status { margin: 5px 0 0; }
     .section { margin-top: 17px; }
+    .activity-result { margin-top: 9px; border: 1px solid var(--line); border-radius: 8px; }
+    .activity-result summary { padding: 11px 12px; cursor: pointer; overflow-wrap: anywhere; }
+    .activity-result summary .tag { margin-left: 7px; }
+    .activity-missing { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .activity-details { padding: 0 12px 4px; border-top: 1px solid var(--line); }
     .finding { padding: 11px 0; border-bottom: 1px solid var(--line); }
     .finding:last-child { border-bottom: 0; }
     .finding-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; align-items: center; }
@@ -269,21 +274,33 @@
 
     function documentedActivities(text) {
       const prose = text.replace(/\s+/g, ' ');
+      const statePoster = /\b(?:U\.?S\.? state|state information|pictures of the state|state selected)\b/i.test(prose) && /\bposter\b/i.test(prose);
       const activities = [
+        [statePoster ? /\bposter\b/i : /\bposter project\b/i, statePoster ? 'working on the state poster project' : 'working on the poster project'],
         [/\b(?:making|made|prepared|preparing) (?:a )?snacks?\b/i, 'making snacks'],
         [/\b(?:watched|watching) (?:television|TV) with peers\b|\bshared (?:television|TV) activity with peers\b/i, 'watching television with peers'],
         [/\b(?:putting|organizing) information together\b(?=[^.]*\b(?:project|poster)\b)|\b(?:putting|organizing) information together\b[\s\S]*\bposter\b/i, 'organizing information for the project'],
         [/\b(?:read|reading) a story\b/i, 'reading a story'],
         [/\banswer(?:ed|ing)? (?:the )?comprehension questions\b/i, 'answering comprehension questions'],
-        [/\b(?:perform(?:ed|ing)? a dancing activity|danced|dance instructions)\b/i, 'dancing']
+        [/\b(?:perform(?:ed|ing)? a dancing activity|danced|dance instructions)\b/i, 'dancing'],
+        [/\b(?:playing|played) (?:a )?board game\b/i, 'playing a board game'],
+        [/\b(?:washing|washed) (?:his |her |their |the )?dishes\b|\bdishwashing\b/i, 'washing dishes'],
+        [/\b(?:working on|worked on|doing|did) (?:his |her |their |the )?homework\b/i, 'working on homework'],
+        [/\b(?:watching|watched) (?:a |the )?movie\b/i, 'watching a movie'],
+        [/\b(?:taking|took) (?:a |his |her |their )?shower\b|\b(?:completed|finished) (?:his |her |their |the )?(?:shower|showering routine)\b/i, 'working on the shower routine'],
+        [/\b(?:at the park|went to the park|park outing)\b/i, 'at the park'],
+        [/\b(?:during dinner|ate dinner|eating dinner)\b/i, 'at dinner']
       ];
-      return activities.filter(([pattern]) => pattern.test(prose)).map(([, phrase]) => phrase);
+      const recognized = activities.filter(([pattern]) => pattern.test(prose)).map(([, phrase]) => phrase);
+      if (recognized.length) return recognized;
+      const statedActivity = /\b(?:member|youth|client|he|she|they)\s+(worked on|participated in|engaged in|practiced)\s+([^.!?;:,\[\]]{3,75})(?=[.!?;:,]|$)/i.exec(prose);
+      if (!statedActivity || /^(?:(?:the |an? )?(?:activity|task|routine|skills?)|\[.*\])$/i.test(statedActivity[2].trim())) return [];
+      const verb = { 'worked on': 'working on', 'participated in': 'participating in', 'engaged in': 'engaging in', practiced: 'practicing' };
+      return [verb[statedActivity[1].toLowerCase()] + ' ' + statedActivity[2].trim()];
     }
 
     function activityIntro(activities) {
-      if (activities.length === 1) return 'While the member was ' + activities[0];
-      if (!activities.length) return 'During [activity described in the note]';
-      return 'During [the applicable activity: ' + new Intl.ListFormat('en', { type: 'disjunction' }).format(activities) + ']';
+      return activities.length ? 'While the member was ' + activities[0] : 'During [activity]';
     }
 
     function respiteFindings(summary) {
@@ -311,18 +328,19 @@
       const activities = documentedActivities(summary);
       const promptActivities = documentedActivities(vaguePrompt || '');
       const support = vaguePrompt
-        ? { label: 'Staff support', status: 'review', quote: vaguePrompt, feedback: 'Specify what staff prompted the member to do and during which activity.',
-          suggestion: '“' + activityIntro(promptActivities) + ', staff prompted the member to [specific step].” Include the type of prompt if it was observed.' }
+        ? { label: 'Staff support', status: 'review', quote: vaguePrompt, feedback: 'The note says the member followed prompts. Add the type of prompt and what staff asked the member to do.',
+          suggestion: '“' + activityIntro(promptActivities.length ? promptActivities : activities) + ', staff used [type of prompt] to ask the member to [specific step].”' }
         : criterion('Staff support', supportEvidence, 'Describe what staff did to supervise or support the member. If no additional support was needed, say so only if observed.',
-          '“' + activityIntro(activities) + ', staff [specific supervision, cue, or assistance actually provided].” If supervision was the only support, describe what staff monitored.');
+          '“' + activityIntro(activities) + ', staff [what staff did to supervise or help].”');
       const findings = [
         criterion('Activity or routine', activityEvidence, 'Identify the activity or routine that actually occurred or was offered.',
-          '“During respite, the member [actual activity or routine].” If the member declined, name what was offered and record the refusal.'),
+          activities.length ? '“While the member was ' + activities[0] + ', the member [specific step they attempted, completed, or declined].”'
+            : '“During respite, staff offered [activity]. The member [what they did or whether they declined].”'),
         support,
         criterion('Observable member response', evidence(summary, memberResponse, sentence => routineResponseOnly.test(sentence) || vague.test(sentence)) ||
           evidence(summary, practicedStep, sentence => !activity.test(sentence)),
           'Include one action, choice, statement, or refusal you observed during the respite service.',
-          '“' + activityIntro(activities) + ', the member [observable action, choice, statement, or refusal].” Describe the response to staff support when documented.')
+          '“' + activityIntro(activities) + ', the member [what they did, said, chose, or declined].”')
       ];
       const impression = evidence(summary, vague);
       if (impression) findings.push({ label: 'General impression', status: 'review', quote: impression,
@@ -461,14 +479,20 @@
       }
       if (missing.test(skillText)) {
         return [{ title: 'Skill practice', findings: [
-          criterion(fieldLabel, '', 'The auditor found no activity text in that field. Compare this result with the original note.',
-            'If the source box is filled, review its text directly. If it is blank, verify whether skill building occurred before requesting an amendment.')
+          criterion(fieldLabel, '', 'No activity text was available. Check the original box first. If it is blank, verify whether skill building occurred.',
+            'If skill building occurred: “The member practiced [skill] with [what staff did and the type or amount of support]. The member [observed response].”')
         ] }];
       }
 
       if (general) return [auditSkillEntry(skillText, sections, true)];
       const entries = skillEntries(skillText);
       return entries.map((entry, index) => auditSkillEntry(entry.text, sections, false, entry, entries.length > 1 ? index + 1 : 0));
+    }
+
+    function documentedSupportStep(teaching) {
+      const step = /\b(?:prompted|reminded|helped|assisted) (?:the )?(?:member|youth|client|him|her|them) to ([^.!?;,]{3,110})(?=[.!?;,]|$)/i
+        .exec(teaching.replace(/\s+/g, ' '))?.[1].trim();
+      return step?.replace(/^glued\b/i, 'glue');
     }
 
     function auditSkillEntry(skillText, sections, general, entry, number = 0) {
@@ -479,79 +503,123 @@
       const prose = narrative.replace(/\s*\n\s*/g, ' ');
       const activities = documentedActivities(prose);
       if (general && /\b(?:sharing|taking turns)\b/i.test(prose) && /\blegos?\b/i.test(prose)) {
-        activities.push('the Lego sharing activity');
+        activities.push('taking part in the Lego sharing activity');
       }
-      if (general && /\b(?:a|the) board game\b/i.test(prose)) activities.push('the board game');
+      if (general && /\b(?:a|the) board game\b/i.test(prose) && !activities.includes('playing a board game')) activities.push('working on the board game activity');
       if (general && /\b(?:carrying|recall\w*|remember\w*|shar\w*|focus on) (?:a )?positive memory\b/i.test(prose)) {
-        activities.push('the positive memory exercise');
+        activities.push('working on the positive memory exercise');
       }
-      if (general && /\bbreathing techniques?\b/i.test(prose)) activities.push('breathing practice');
+      if (general && /\bbreathing techniques?\b/i.test(prose)) activities.push('practicing breathing techniques');
       const promptContext = evidence(prose, /\bfollowed (?:all |the )?prompts\b/i);
       const promptedActivities = documentedActivities(promptContext);
-      const knownActivity = entry?.topic ? 'For “' + entry.topic + '”' : general && activities.length
-        ? 'During ' + new Intl.ListFormat('en', { type: 'disjunction' }).format(activities)
-        : activityIntro(activities);
-      const teachingSuggestion = promptedActivities.length
-        ? '“' + activityIntro(promptedActivities) + ', staff used [specific instruction or cue] for [step the member was prompted to do].”'
-        : '“' + knownActivity + ', staff [specific instruction, cue, demonstration, or assistance] for [step supported].”';
-      const levelSuggestion = promptedActivities.length
-        ? activityIntro(promptedActivities) + ', the member followed prompts. Specify [type of prompt or assistance] and [amount of support, if recorded].'
-        : '“' + knownActivity + ', the member [step completed] with [type or amount of support].” Add which steps were done independently if observed.';
-
+      const knownActivity = entry?.topic ? 'For the ' + entry.topic + ' activity' : activityIntro(activities);
       const target = entry?.heading || evidence(narrative, describedSkill) || (general
         ? evidence(narrative, coachingSkill)
         : evidence(narrative, /\b(?:practice|practiced|worked on|target(?:ed)?|goal|skill)\b/i, sentence => !activity.test(sentence)));
       const teaching = evidence(narrative, teachingAction) || evidence(narrative, documentedTeaching) ||
-        (general && evidence(narrative, coachingTeaching));
+        (general ? evidence(narrative, coachingTeaching) : '');
+      const support = evidence(narrative, coachingSupport) ||
+        (!general && evidence(narrative, /\b(?:minimal|moderate|maximal|full|partial|occasional|frequent) (?:staff )?(?:assistance|support|prompting)\b/i)) ||
+        evidence(narrative, noAdditionalSupport);
+      const staffRole = /\bwriter\b/i.test(teaching) ? 'the writer' : 'staff';
+      const supportedStep = documentedSupportStep(teaching);
+      const supportType = /\b(?:verbal|visual|gestural|physical) (?:prompts?|cues?|reminders?|instructions?|assistance|guidance)\b/i
+        .exec(support)?.[0].toLowerCase();
+      const teachingContext = promptedActivities.length ? activityIntro(promptedActivities) : knownActivity;
+      const teachingSuggestion = supportType
+        ? '“' + teachingContext + ', staff used ' + supportType + ' to help the member [specific step].”'
+        : '“' + teachingContext + ', staff [what staff taught or did] to help the member [specific step].”';
+      const levelSuggestion = supportedStep
+        ? '“' + staffRole[0].toUpperCase() + staffRole.slice(1) + ' used [type or amount of support] to help the member ' + supportedStep + '.”'
+        : '“' + teachingContext + ', ' + staffRole + ' provided [type or amount of support]' +
+          (teaching ? '' : ' for [step staff supported]') + '.”';
       const response = (general && coachingResponse(narrative, sections.member)) ||
         skillOutcomeEvidence(narrative);
       const findings = [
         criterion('Target skill', target,
           'Name the specific skill the member practiced or was offered a chance to practice.',
-          '“' + knownActivity + ', the member practiced [specific skill or step].”'),
+          '“' + knownActivity + ', the member practiced [specific skill].”'),
         criterion('Staff teaching or practice support', teaching,
-          'Identify the specific instruction, cue, demonstration, or assistance staff used and which step it supported.',
+          supportType ? 'The type of support is recorded. Add what staff asked, showed, or helped the member do.' :
+            'Add what staff asked, showed, or helped the member do, and name the step it supported.',
           teachingSuggestion),
-        criterion('Support level', evidence(narrative, coachingSupport) ||
-          (!general && evidence(narrative, /\b(?:minimal|moderate|maximal|full|partial|occasional|frequent) (?:staff )?(?:assistance|support|prompting)\b/i)) ||
-          evidence(narrative, noAdditionalSupport),
-          'Specify the type of prompting or assistance and, if applicable, which steps the member completed independently.',
+        criterion('Support level', support, teaching || promptContext
+          ? 'The note describes staff help or prompting. Add how staff helped, such as a verbal cue, a demonstration, or hands-on assistance. Include the amount if recorded.'
+          : 'Add the type or amount of support the member needed, or identify any step they completed independently.',
           levelSuggestion),
         criterion('Observed response or outcome', response,
-          'Identify what the member did, completed, left unfinished, or declined.',
-          '“' + knownActivity + ', the member [observable action, words, or response to staff support].” Include what the member completed or declined if observed.')
+          'Add what the member did, said, completed, left unfinished, or declined during practice.',
+          '“' + knownActivity + ', the member [what they did, said, completed, or declined].”')
       ];
       if (/^(?:Positive Peer Interaction|Social Skills)\b/i.test(entry?.heading ?? '') &&
           /\b(?:television|TV|movie|video|recreational activity)\b/i.test(skillText)) {
         const peerAction = /\b(?:asked|answered|greeted|invited|offered|shared (?:a|an|the) (?:turn|item|materials?)|took turns|waited for .*? turn|responded to (?:a|the) peer|spoke with|said to|discuss(?:ed|ing) shared interests|engag(?:ed|ing) in conversation)\b/i;
         if (!teaching && !evidence(skillText, peerAction)) {
           const peerActivities = documentedActivities(skillText);
-          const peerContext = peerActivities.length ? activityIntro(peerActivities) : 'During the shared activity described in the note';
+          const peerContext = peerActivities.length ? activityIntro(peerActivities) : knownActivity;
           findings.push(criterion('Peer interaction during ' + entry.topic, '',
             'If targeted social skill practice occurred, identify what staff taught or prompted and what the member actually said or did with peers.',
-            '“' + peerContext + ', staff [specific social skill modeled or prompted, if observed]. The member [observable interaction with a peer] with [support level, if needed].” If staff only supervised, ask the reviewer to verify how the activity was classified.'));
+            '“' + peerContext + ', staff [what they modeled or prompted]. The member [what they said or did with a peer].”'));
         }
       }
       const title = entry?.heading || (number ? 'Activity ' + number : 'Skill practice details');
-      return { title, activity: Boolean(entry?.heading || number), findings };
+      return { title, activity: Boolean(entry?.heading || number), activityName: entry?.topic, findings };
     }
 
+    const briefFindingLabels = {
+      'Target skill': 'skill practiced',
+      'Staff teaching or practice support': 'what staff did',
+      'Support level': 'type or amount of support',
+      'Observed response or outcome': 'member response'
+    };
+
     function renderAudit(panel, groups) {
-      const findings = groups.flatMap(group => group.findings);
-      const needsReview = findings.filter(finding => finding.status === 'review').length;
-      const result = needsReview
-        ? needsReview + (needsReview === 1 ? ' item needs a closer look.' : ' items need a closer look.')
-        : 'The text checks flagged no gaps in the supplied content.';
-      $(panel + '-status').textContent = groups.length > 1 ? groups.length + ' activities checked. ' + result : result;
+      const reviewItems = groups.map(group => group.findings.filter(finding => finding.status === 'review'));
+      const activitySummary = groups.some(group => group.activity);
+      if (activitySummary) {
+        const flagged = reviewItems.filter(items => items.length).length;
+        const checked = groups.length + (groups.length === 1 ? ' activity checked' : ' activities checked');
+        $(panel + '-status').textContent = checked + ' · ' + flagged + (flagged === 1 ? ' needs review' : ' need review');
+      } else {
+        const count = reviewItems.flat().length;
+        $(panel + '-status').textContent = count
+          ? count + (count === 1 ? ' item needs a closer look.' : ' items need a closer look.')
+          : 'The text checks flagged no gaps in the supplied content.';
+      }
       const results = $(panel + '-findings');
       results.replaceChildren();
       const badges = { found: 'Evidence found', review: 'Needs review', skip: 'Inapplicable as recorded' };
-      for (const group of groups) {
+      for (const [index, group] of groups.entries()) {
         const section = document.createElement('div');
-        section.className = 'section';
-        const title = document.createElement('h3');
-        title.textContent = group.title;
-        section.append(title);
+        if (activitySummary) {
+          const missing = reviewItems[index];
+          const disclosure = document.createElement('details');
+          disclosure.className = 'activity-result';
+          const summary = document.createElement('summary');
+          const title = document.createElement('strong');
+          title.textContent = group.activityName || group.title;
+          const badge = document.createElement('span');
+          badge.className = 'tag ' + (missing.length ? 'review' : 'found');
+          badge.textContent = missing.length ? 'Needs review' : 'No gaps flagged';
+          summary.append(title, badge);
+          if (missing.length) {
+            const clarification = document.createElement('span');
+            clarification.className = 'activity-missing';
+            const labels = missing.map(item => briefFindingLabels[item.label] ||
+              (item.label.startsWith('Peer interaction during ') ? 'peer interaction' : item.label.toLowerCase()));
+            clarification.textContent = 'Clarify ' + new Intl.ListFormat('en').format(labels) + '.';
+            summary.append(clarification);
+          }
+          section.className = 'activity-details';
+          disclosure.append(summary, section);
+          results.append(disclosure);
+        } else {
+          section.className = 'section';
+          const title = document.createElement('h3');
+          title.textContent = group.title;
+          section.append(title);
+          results.append(section);
+        }
         for (const finding of group.findings) {
           const item = document.createElement('div');
           item.className = 'finding';
@@ -575,9 +643,15 @@
             message.textContent = finding.feedback;
             item.append(message);
           }
+          if (finding.suggestion) {
+            const example = document.createElement('p');
+            const label = document.createElement('strong');
+            label.textContent = 'Example ';
+            example.append(label, finding.suggestion);
+            item.append(example);
+          }
           section.append(item);
         }
-        results.append(section);
       }
       $(panel + '-results-title').focus();
     }

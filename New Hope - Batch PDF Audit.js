@@ -473,15 +473,19 @@
     if (!sleep) return null;
     const recorded = (sections.shiftTime ?? '').replace(/\s+/g, ' ').trim();
     let feedback;
+    let suggestion;
     if (!shiftRange(sections.shiftTime)) {
       feedback = 'Sleep or overnight status was documented. The PDF did not yield a single clear start and end time for the 9 PM–midnight rule.';
+      suggestion = 'Check the original time field. “The shift ran from [recorded start time] to [recorded end time].”';
     } else if (!isOvernightWindow(sections.shiftTime)) {
       feedback = 'Sleep or overnight status was documented. The extracted shift time (' + recorded.slice(0, 100) +
         ') falls outside or extends past the 9 PM–midnight rule.';
+      suggestion = 'Check that the recorded shift time is correct. If respite occurred while the member was awake, use the activity-specific prompts below.';
     } else if (observedActivities.test(sections.respite)) {
       feedback = 'Sleep or overnight status was documented alongside an activity. The activity details still receive the regular respite checks.';
+      suggestion = 'Use the prompts below to add any missing details about the documented activity.';
     }
-    return feedback ? { label: 'Overnight rule status', feedback, quote: sleep } : null;
+    return feedback ? { label: 'Overnight rule status', feedback, quote: sleep, suggestion } : null;
   }
 
   function auditNotes(notes, excludedReferences) {

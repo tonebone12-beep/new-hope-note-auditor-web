@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Hope | Service Note Auditor</title>
+  <style>
+    :root {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: #1a2d43;
+      background: #f2f5f8;
+      --muted: #506177;
+      --line: #d7e0e9;
+      --accent: #215681;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    header { background: #172d43; color: white; }
+    .frame { max-width: 1140px; margin: auto; padding: 20px 24px; }
+    header strong { font-size: 17px; }
+    h1 { margin: 8px 0 5px; font-size: clamp(25px, 5vw, 37px); }
+    h2, h3 { margin: 0; font-size: 18px; }
+    h3 { font-size: 15px; }
+    p { margin: 0 0 14px; line-height: 1.55; }
+    .intro { color: var(--muted); margin-bottom: 20px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 18px; align-items: start; }
+    .card { min-width: 0; padding: 20px; background: white; border: 1px solid var(--line); border-radius: 12px; }
+    .field { display: grid; gap: 6px; margin-bottom: 15px; }
+    label { font-weight: 650; }
+    textarea, button, input[type="text"] { font: inherit; }
+    textarea, input[type="text"] { width: 100%; padding: 10px; color: inherit; background: white; border: 1px solid #aabccc; border-radius: 7px; }
+    textarea { min-height: 240px; resize: vertical; line-height: 1.5; }
+    input[type="file"] { font: inherit; width: 100%; min-width: 0; }
+    .hint, .meta { font-size: 13px; color: var(--muted); }
+    .meta { margin: 14px 0 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button { cursor: pointer; padding: 9px 12px; min-height: 42px; border-radius: 7px; border: 1px solid var(--line); background: white; color: var(--accent); font-weight: 650; }
+    .primary { color: white; background: var(--accent); border-color: var(--accent); }
+    :focus-visible { outline: 3px solid #4889be; outline-offset: 2px; }
+    form { margin-top: 12px; }
+    .results-title { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+    .status { margin: 5px 0 0; }
+    .section { margin-top: 17px; }
+    .finding { padding: 11px 0; border-bottom: 1px solid var(--line); }
+    .finding:last-child { border-bottom: 0; }
+    .finding-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; align-items: center; }
+    .finding p { margin: 5px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+    .tag { display: inline-block; padding: 3px 7px; border-radius: 5px; font-size: 12px; font-weight: 700; }
+    .found { background: #e8f3ed; color: #205d42; }
+    .review { background: #fff2d6; color: #754c13; }
+    .skip { background: #edf1f5; color: #465c70; }
+    .evidence { margin: 6px 0 0; padding: 6px 10px; border-left: 2px solid #9ab0c4; background: #f5f8fb; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .batch { margin-bottom: 18px; }
+    .batch form { margin-top: 10px; }
+    .memo-summary { color: var(--muted); margin: 4px 0 14px; }
+    .memo-note { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 12px 0; }
+    .memo-note h4, .memo-coverage h4 { margin: 0 0 5px; font-size: 16px; }
+    .memo-note h5 { margin: 12px 0 4px; font-size: 14px; color: var(--accent); }
+    .memo-service + .memo-service { border-top: 1px solid var(--line); margin-top: 12px; }
+    .memo-finding { margin-top: 8px; padding: 9px 11px; background: #f5f8fb; border-radius: 6px; }
+    .memo-finding p, .memo-coverage p { margin: 4px 0; font-size: 14px; overflow-wrap: anywhere; }
+    .memo-coverage { margin-top: 16px; }
+    .batch-memo {
+      min-height: 0; height: clamp(220px, 40vh, 430px); margin: 10px 0 6px;
+      background: #f5f8fb; font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    button:disabled { opacity: .55; cursor: default; }
+    @media (max-width: 780px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 480px) { .frame { padding: 16px; } .card { padding: 14px; } }
+  </style>
+</head>
+<body>
+  <header><div class="frame"><strong>New Hope of Arizona</strong></div></header>
+  <main class="frame">
+    <h1>Service note auditor</h1>
+    <p class="intro">Paste each part of the existing note into its own box. The results show evidence and details to review for that service.</p>
+    <section class="card batch" aria-labelledby="batch-title">
+      <h2 id="batch-title">Batch PDF audit</h2>
+      <form id="batch-form" autocomplete="off">
+        <div class="field">
+          <label for="batch-file">Submitted notes PDF</label>
+          <input id="batch-file" type="file" accept=".pdf,application/pdf" aria-describedby="batch-help" required>
+          <span id="batch-help" class="hint">Select a text-based PDF of respite, behavior coaching, or mentoring notes. Scanned pages without readable text are listed for manual review.</span>
+        </div>
+        <div class="field">
+          <label for="batch-exclude">Exclude note references (optional)</label>
+          <input id="batch-exclude" type="text" placeholder="Enter confirmed test note references, separated by commas">
+        </div>
+        <button class="primary" id="batch-run" type="submit">Run batch audit</button>
+      </form>
+      <p class="status" id="batch-status" role="status"></p>
+      <div id="batch-result" hidden>
+        <h3 class="results-title">Exceptions memo</h3>
+        <div class="actions">
+          <button type="button" id="batch-copy">Copy memo</button>
+          <button type="button" id="batch-download">Download memo</button>
+        </div>
+        <div id="batch-memo-view"></div>
+        <textarea class="batch-memo" id="batch-memo" aria-label="Plain-text exceptions memo" readonly hidden></textarea>
+      </div>
+    </section>
+    <div class="layout">
+      <section class="card" aria-labelledby="respite-title">
+        <h2 id="respite-title">Respite (S5151/S5150)</h2>
+        <form id="respite-form" autocomplete="off">
+          <div class="field">
+            <label for="respite-note">Respite summary</label>
+            <textarea id="respite-note" aria-describedby="respite-help" spellcheck="false" placeholder="Paste the respite summary here." required></textarea>
+            <span id="respite-help" class="hint">Paste the S5151/S5150 Summary box. The audit checks the activity, staff support, and observed member response.</span>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary">Audit respite</button>
+            <button type="button" id="respite-sample">Try respite sample</button>
+            <button type="button" id="respite-clear" aria-label="Clear respite">Clear</button>
+          </div>
+        </form>
+        <h3 class="results-title" id="respite-results-title" tabindex="-1">Respite audit results</h3>
+        <p class="status" id="respite-status" role="status">Run the respite audit to see feedback.</p>
+        <div id="respite-findings"></div>
+      </section>
+      <section class="card" aria-labelledby="skill-title">
+        <h2 id="skill-title">Skill building (H2014)</h2>
+        <form id="skill-form" autocomplete="off">
+          <div class="field">
+            <label for="skill-note">Skill-building activities</label>
+            <textarea id="skill-note" aria-describedby="skill-help" spellcheck="false" placeholder="Paste the skill-building activities here." required></textarea>
+            <span id="skill-help" class="hint">Paste the Skill Building Activities box. The audit checks the target skill, staff support, support level, and observed outcome.</span>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary">Audit skill building</button>
+            <button type="button" id="skill-sample">Try skill-building sample</button>
+            <button type="button" id="skill-clear" aria-label="Clear skill building">Clear</button>
+          </div>
+        </form>
+        <h3 class="results-title" id="skill-results-title" tabindex="-1">Skill-building audit results</h3>
+        <p class="status" id="skill-status" role="status">Run the skill-building audit to see feedback.</p>
+        <div id="skill-findings"></div>
+      </section>
+      <section class="card" aria-labelledby="coaching-title">
+        <h2 id="coaching-title">Behavior coaching &amp; mentoring</h2>
+        <form id="coaching-form" autocomplete="off">
+          <div class="field">
+            <label for="coaching-note">General Summary</label>
+            <textarea id="coaching-note" aria-describedby="coaching-help" spellcheck="false" placeholder="Paste the General Summary here." required></textarea>
+            <span id="coaching-help" class="hint">The audit checks the skill practiced, how staff taught or supported it, the level of support, and the member’s observed response.</span>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary">Audit General Summary</button>
+            <button type="button" id="coaching-sample">Try a sample</button>
+            <button type="button" id="coaching-clear" aria-label="Clear General Summary">Clear</button>
+          </div>
+        </form>
+        <h3 class="results-title" id="coaching-results-title" tabindex="-1">General Summary audit results</h3>
+        <p class="status" id="coaching-status" role="status">Run the General Summary audit to see feedback.</p>
+        <div id="coaching-findings"></div>
+      </section>
+    </div>
+    <p class="meta">Use fictional or de-identified text for testing. The auditor runs locally. A reviewer confirms accuracy, applicability, and completeness.</p>
+  </main>
+  <script>
+    'use strict';
+
+    const $ = id => document.getElementById(id);
+    const headings = [
+      ['respite', /^(?:S515[01]\s*\/\s*S515[01] Summary|S515[01](?: Summary)?|Routine respite|Respite summary|Respite \((?:S515[01])\))(?=\s*:|\t|$)/i],
+      ['skills', /^(?:Skill Building Activities|Skill-Building Activities|Skill Practice|Skill Building \(H2014\)|H2014)(?=\s*:|\t|$)/i],
+      ['general', /^General Summary(?=\s*:|\t|$)/i],
+      ['member', /^(?:Member Name|Member)(?=\s*:|\t|$)/i],
+      ['serviceDate', /^(?:Date of Shift|Service Date|Date of Service)(?=\s*:|\t|$)/i],
+      ['shiftTime', /^(?:Time of Shift|Actual Service Time|Shift Time|Service Time)(?=\s*:|\t|$)/i],
+      ['skillTime', /^Skill[ -]Building Time(?=\s*:|\t|$)/i],
+      ['goals', /^(?:Treatment Goals Reviewed per CFT|Treatment Goals|Goals Reviewed|Written Goals|Service Plan Goals)(?=\s*:|\t|$)/i],
+      ['progress', /^(?:Is Member Making Progress Towards Treatment Goals|Progress Toward Goals|Progress or Continued Need|Progress)(?=\s*:|\t|$)/i],
+      ['guardian', /^(?:Please Explain the Update Provided to Guardian or Designated Adult|Guardian or Designated Adult Update|Guardian \/ Designated Adult Update|Guardian Update|Guardian Communication)(?=\s*:|\t|$)/i],
+      ['metadata', /^(?:End audited field|Note (?:ID|number|#)|Report ID|Record ID|Diagnosis Codes?|Location|Staff (?:Name|Initials|Signature)|Electronic Signature|Signature|Report Type|Treatment Plan Goals and Crisis Plan[^:\t]*)(?=\s*:|\t|$)/i]
+    ];
+    const explicitNone = /^(?:(?:no(?: targeted)? skill(?:[ -]building| practice)?(?: activities| interventions?)?(?: was| were)? (?:occurred|provided|recorded|documented))|no (?:targeted )?skill(?:[ -]building| practice)(?: activities)?(?: this shift| at this time)?|not applicable|n\/a|none)[.!]?$/i;
+    const missing = /^(?:\s*|[-–—]+|unknown|not documented|not recorded|\[(?:missing|[^]]* missing)\])[.!]?$/i;
+    const vague = /\b(?:had a good day|did well|behaved well|participated appropriately|was cooperative|was appropriate|was fine|made good progress)\b/i;
+    const activity = /\b(?:games?|checkers|chess|board games?|dinner|lunch|breakfast|meal preparation|cleanup|homework|schoolwork|library|park|outing|walked|movie|crafts?|handwashing|wash(?:ed|ing)|wip(?:ed|ing)|fold(?:ed|ing)|read(?:ing)?|cook(?:ed|ing)|played|drew|swept|clean(?:ed|ing)|brush(?:ed|ing)|sort(?:ed|ing)|took turns|carried|showered|transitioned|put away)\b/i;
+    const staffAction = /\b(?:staff|DSP)\s+(?:(?:then|directly|also)\s+)?(?:supervised|monitored|modeled|modelled|demonstrated|prompted|reminded|redirected|guided|showed|explained|assisted|offered|gave\s+(?:\S+\s+){0,5}(?:cue|reminder|instructions?|help|guidance)|provided\s+(?:\S+\s+){0,5}(?:prompt\w*|cue|reminder|supervision|assistance|guidance|monitoring))\b|\b(?:after|with|under|following)\s+(?:\S+\s+){0,5}(?:(?:staff|DSP) (?:supervision|assistance|guidance|support|prompts?)|verbal reminders?|visual cues?|physical assistance)\b/i;
+    const noAdditionalSupport = /\bno (?:additional )?(?:staff )?(?:prompts?|cues?|help|assistance|support) (?:was |were )?(?:needed|required|provided)\b/i;
+    const teachingAction = /\b(?:staff|DSP)\s+(?:(?:then|directly|also)\s+)?(?:modeled|modelled|demonstrated|prompted|reminded|redirected|guided|showed|explained|assisted|offered (?:practice|an opportunity to practice)|gave\s+(?:\S+\s+){0,5}(?:cues?|reminders?|instructions?|guidance)|provided\s+(?:\S+\s+){0,5}(?:prompt\w*|cues?|reminders?|guidance|assistance))\b/i;
+    const memberResponse = /\b(?:member|youth|he|she|they)\s+(?:(?:then|also|independently|initially|later)\s+)*(?:asked|ate|carried|chose|cleared|completed|declined|folded|joined|played|put|read|requested|returned|said|sat|stopped|took|used|waited|walked|washed|watched|went|wiped|refused|drew|left|finished|began|worked on|did not (?:join|complete|respond|participate)|was (?:able|unable) to)\b/i;
+    const routineResponseOnly = /^(?:the )?(?:member|youth|he|she|they)\s+(?:joined an activity|completed the task|participated)[.!]?$/i;
+    const supportLevel = /\b(?:verbal|visual|gestural|physical|step[- ]by[- ]step|independent(?:ly)?|without (?:a |staff )?(?:prompt\w*|assistance|help|cue\w*)|(?:one|two|\d+) (?:prompt\w*|reminders?|cues?)|modeled|modelled|demonstrated|hand-over-hand)\b/i;
+    const placeholderText = /^(?:\s*(?:test|placeholder|lorem ipsum|tbd)[\s.,;:!?-]*)+$/i;
+    const describedSkill = /\b(?:bed[ -]making|making (?:his|her|their|the) bed|personal hygiene|morning routine|reading comprehension|reading a story|writing down .*?answers|working .{0,60}? (?:putting|organizing|assembling) information|organizing .{0,40}? (?:information|materials)|turn.taking|taking turns|social interaction|hygiene|self-care|food preparation|sorting|sequencing|requesting help|laundry|safe transitions)\b/i;
+    const documentedTeaching = /\b(?:the )?writer\s+(?:(?:then|also)\s+)?(?:assisted|guided|mode[ll]+ed|demonstrated|prompted|reminded|showed|explained|read (?:the |a )?questions? (?:out loud|aloud))\b/i;
+    const practicedStep = /\b(?:member|youth|he|she|they)\s+(?:practiced .{0,85}?\bby\b|completed .{0,60}?\btasks?\b)/i;
+    const outcome = /\b(?:completed|finished|partially|unfinished|left the rest|declined|refused|did not finish|did not complete|stopped|needed further|still needed|carried out)\b/i;
+    const skillReactionLabel = /(?:^|[.;!?|][ \t]+|\t+|(?=\b(?:member|youth)(?:['’]s)?[ \t]+))((?:(?:member|youth)(?:['’]s)?[ \t]+)?(?:observed[ \t]+)?(?:reactions?|responses?|outcomes?)(?:[ \t]*(?:\/|and|or)[ \t]*(?:reaction|response|outcome))?(?:[ \t]+to[ \t]+(?:the[ \t]+)?(?:activity|intervention|prompting|support|skill[ \t]+practice))?)[ \t]*(?::[ \t]*(?:\r?\n[ \t]*)?|[-–—][ \t]+|\t+|\r?\n[ \t]*)/gim;
+    const skillReactionAction = /\b(?:member|youth|he|she|they)\s+(?:(?:then|also|independently|initially|later|successfully)\s+)*(?:followed|accepted|identified|selected|demonstrated|practiced|attempted|matched|sorted|assembled|repeated|imitated|stated|answered|recalled|requested|stayed|remained|reacted by|responded by)\b/i;
+    const vagueReaction = /^(?:(?:the )?(?:member|youth|he|she|they)\s+)?(?:(?:was|were|appeared|remained|seemed)\s+)?(?:good|fine|okay|positive|cooperative|receptive|engaged|appropriate|responded well|reacted well|participated appropriately|did well)(?:\s+to\s+(?:the\s+)?(?:activity|intervention|prompting|support))?[.!]?$/i;
+    const missingReaction = /^(?:no (?:member |youth )?(?:reaction|response|outcome) (?:was )?(?:observed|recorded|documented|available)|not (?:observed|assessed|documented|recorded|available)(?: during (?:the |this )?shift)?|see (?:above|below|note)|(?:same as|as) (?:above|below))[.!]?$/i;
+    const minimalAnswer = /^(?:yes|no|same|good|fine|n\/a|not applicable|unknown|[-–—])[.!]?$/i;
+    const overnightStatus = /\b(?:asleep|sleeping|slept|returned to (?:sleep|bed)|rest(?:ed|ing) in bed|remained in bed|woke (?:up|briefly)|was awake|remained awake)\b/i;
+    const observedActivities = /\b(?:member|youth|he|she|they)\s+(?:(?:then|also|later)\s+)*(?:played|worked on|did homework|practiced|cooked|ate|went on|joined|completed|watched|participated in|engaged in|took turns|folded|wiped|washed dishes)\b(?!\s+(?:no\b|nothing\b|neither\b))/i;
+    const noOvernightSkills = /\b(?:no (?:targeted )?(?:skills?|skill[ -]building)(?: (?:activities|interventions))? (?:was |were )?(?:offered|provided|performed|practiced|documented|recorded|occurred)|(?:did not|didn['’]t) (?:practice|provide) (?:any )?(?:targeted )?skill(?:[ -]building| practice)?s?)\b/i;
+    function skillTimeRow(text) {
+      if (!/^(?:skill[ -]building time|start time|end time|\d{1,2}:\d{2})\b/i.test(text)) return false;
+      return !text.replace(/(?:skill[ -]building time|start time|end time)|\b\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?\b|[\s:–—-]+/gi, '');
+    }
+
+    function splitNote(text) {
+      const sections = new Map();
+      let current = 'preamble';
+      for (const line of text.split(/\r?\n/)) {
+        const clean = line.trim();
+        const heading = headings.find(([, pattern]) => pattern.test(clean));
+        if (current === 'skills' && heading?.[0] === 'skillTime' && !sections.get('skills')?.length) continue;
+        if (heading) current = heading[0];
+        const value = heading ? clean.replace(heading[1], '').replace(/^\s*:\s*|^\s+/, '') : clean;
+        if (!sections.has(current)) sections.set(current, []);
+        if (value && !(current === 'skills' && skillTimeRow(value))) sections.get(current).push(value);
+      }
+      return Object.fromEntries([...sections].map(([name, lines]) => [name, lines.join('\n')]));
+    }
+
+    function evidence(text, pattern, omit = () => false) {
+      const firstMatch = segments => segments.map(line => line.trim()).find(line => pattern.test(line) && !omit(line));
+      const lines = text.split(/\n+|(?<=[.!?])\s+(?=[A-Z“"])/);
+      // A line break in extracted PDF text can be a page wrap inside one sentence.
+      const wrapped = text.replace(/\s*\n\s*/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z“"])/);
+      return firstMatch(lines) || firstMatch(wrapped) || '';
+    }
+
+    function skillOutcomeEvidence(text) {
+      const labels = [...text.matchAll(skillReactionLabel)];
+      for (const [index, label] of labels.entries()) {
+        const start = label.index + label[0].length;
+        const end = labels[index + 1]?.index ?? text.length;
+        const line = text.slice(start, end).split(/(?<=[.!?])\s+(?=[A-Z“"])|\r?\n(?=\s*(?:skill\b|staff\b|DSP\b|guardian\b))/i, 1)[0];
+        const reaction = line.replace(/\s+/g, ' ').trim();
+        if (missing.test(reaction) || minimalAnswer.test(reaction) || vagueReaction.test(reaction) ||
+            missingReaction.test(reaction) || /^(?:skill|staff support|staff intervention|goal|progress)\s*(?:\d+\b|[:–—-])/i.test(reaction)) continue;
+        const hasAction = memberResponse.test(reaction) || skillReactionAction.test(reaction) || outcome.test(reaction);
+        if (/^(?:staff|DSP|guardian)\b/i.test(reaction) && !memberResponse.test(reaction) && !skillReactionAction.test(reaction)) continue;
+        if (hasAction || reaction.split(/\s+/).length >= 3) {
+          const quoteStart = label.index + label[0].indexOf(label[1]);
+          return text.slice(quoteStart, start + line.length).trim();
+        }
+      }
+      return evidence(text, memberResponse, sentence => routineResponseOnly.test(sentence) || missingReaction.test(sentence)) ||
+        evidence(text, skillReactionAction, sentence => vagueReaction.test(sentence) || missingReaction.test(sentence)) ||
+        evidence(text, outcome, sentence => !/\b(?:member|youth|he|she|they|the rest|the task|the step)\b/i.test(sentence) ||
+          /^(?:staff|DSP|guardian)\b/i.test(sentence));
+    }
+
+    function criterion(label, quote, feedback, suggestion = '') {
+      return { label, status: quote ? 'found' : 'review', quote, feedback: quote ? '' : feedback, suggestion: quote ? '' : suggestion };
+    }
+
+    function documentedActivities(text) {
+      const prose = text.replace(/\s+/g, ' ');
+      const activities = [
+        [/\b(?:making|made|prepared|preparing) (?:a )?snacks?\b/i, 'making snacks'],
+        [/\b(?:watched|watching) (?:television|TV) with peers\b|\bshared (?:television|TV) activity with peers\b/i, 'watching television with peers'],
+        [/\b(?:putting|organizing) information together\b(?=[^.]*\b(?:project|poster)\b)|\b(?:putting|organizing) information together\b[\s\S]*\bposter\b/i, 'organizing information for the project'],
+        [/\b(?:read|reading) a story\b/i, 'reading a story'],
+        [/\banswer(?:ed|ing)? (?:the )?comprehension questions\b/i, 'answering comprehension questions'],
+        [/\b(?:perform(?:ed|ing)? a dancing activity|danced|dance instructions)\b/i, 'dancing']
+      ];
+      return activities.filter(([pattern]) => pattern.test(prose)).map(([, phrase]) => phrase);
+    }
+
+    function activityIntro(activities) {
+      if (activities.length === 1) return 'While the member was ' + activities[0];
+      if (!activities.length) return 'During [activity described in the note]';
+      return 'During [the applicable activity: ' + new Intl.ListFormat('en', { type: 'disjunction' }).format(activities) + ']';
+    }
+
+    function respiteFindings(summary) {
+      const summaryExample = '“The member [actual activity, choice, or refusal]. Staff [specific supervision or support provided]. The member [observable response].”';
+      if (placeholderText.test(summary)) {
+        return [criterion('Placeholder text', '', 'Verify whether this is a test record. For an actual service, document the activity, staff support, and observed member response.',
+          'If actual respite occurred, use the original observations: ' + summaryExample)];
+      }
+      if (missing.test(summary)) {
+        return [criterion('Respite summary', '', 'Include the existing form’s respite summary so its contents can be reviewed.',
+          'Check the original summary box first. If it is blank and respite occurred, use the original observations: ' + summaryExample)];
+      }
+      const activityEvidence = evidence(summary, activity);
+      const supportEvidence = evidence(summary, staffAction) || evidence(summary, noAdditionalSupport);
+      const plan = evidence(summary, /\bguardian\s+(?:suggested|requested|recommended|asked)\b/i);
+      if (!activityEvidence && !supportEvidence && plan) {
+        const proposedActivity = /\b(?:the )?(\d{1,3} (?:US|U\.S\.) states? project)\b/i.exec(summary.replace(/\s+/g, ' '))?.[1];
+        return [{ label: 'Respite delivered', status: 'review', quote: plan,
+          feedback: 'The note records the guardian’s suggestion. Describe what respite actually took place, what staff did, and how the member responded.',
+          suggestion: proposedActivity
+            ? 'If the guardian’s suggested ' + proposedActivity + ' took place: “During the ' + proposedActivity + ', staff [specific support provided]. The member [observable response].” If a different activity took place, document that activity.'
+            : 'If the suggested activity took place, document what happened: ' + summaryExample + ' If a different activity took place, document that activity instead.' }];
+      }
+      const vaguePrompt = !supportEvidence && evidence(summary.replace(/\s*\n\s*/g, ' '), /\bfollowed (?:all |the )?prompts\b/i);
+      const activities = documentedActivities(summary);
+      const promptActivities = documentedActivities(vaguePrompt || '');
+      const support = vaguePrompt
+        ? { label: 'Staff support', status: 'review', quote: vaguePrompt, feedback: 'Specify what staff prompted the member to do and during which activity.',
+          suggestion: '“' + activityIntro(promptActivities) + ', staff prompted the member to [specific step].” Include the type of prompt if it was observed.' }
+        : criterion('Staff support', supportEvidence, 'Describe what staff did to supervise or support the member. If no additional support was needed, say so only if observed.',
+          '“' + activityIntro(activities) + ', staff [specific supervision, cue, or assistance actually provided].” If supervision was the only support, describe what staff monitored.');
+      const findings = [
+        criterion('Activity or routine', activityEvidence, 'Identify the activity or routine that actually occurred or was offered.',
+          '“During respite, the member [actual activity or routine].” If the member declined, name what was offered and record the refusal.'),
+        support,
+        criterion('Observable member response', evidence(summary, memberResponse, sentence => routineResponseOnly.test(sentence) || vague.test(sentence)) ||
+          evidence(summary, practicedStep, sentence => !activity.test(sentence)),
+          'Include one action, choice, statement, or refusal you observed during the respite service.',
+          '“' + activityIntro(activities) + ', the member [observable action, choice, statement, or refusal].” Describe the response to staff support when documented.')
+      ];
+      const impression = evidence(summary, vague);
+      if (impression) findings.push({ label: 'General impression', status: 'review', quote: impression,
+        feedback: 'Support the impression with an observable example or remove the general wording.',
+        suggestion: '“' + activityIntro(activities) + ', the member [specific action or statement you observed].”' });
+      return findings;
+    }
+
+    function noteField(sections, raw, key) {
+      return sections[key] ?? (Object.keys(sections).every(section => section === 'preamble') ? raw : '');
+    }
+
+    function shiftRange(time = '') {
+      const matches = [...time.matchAll(/(?<![\w:])(?:(midnight|noon)|(\d{1,2})(?:\s*:\s*([0-5]\d))?\s*([ap]\s*\.?\s*m\.?)?)(?![\w:])/gi)]
+        .filter(match => match[1] || match[3] || match[4]);
+      if (!matches.length || matches.length % 2) return null;
+      const minutes = matches.map(([, namedTime, hourText, minuteText, period]) => {
+        if (namedTime) return namedTime.toLowerCase() === 'midnight' ? 0 : 12 * 60;
+        const hour = Number(hourText);
+        const minute = Number(minuteText) || 0;
+        if (period && (hour < 1 || hour > 12)) return NaN;
+        if (hour > 24 || (hour === 24 && minute)) return NaN;
+        return period ? (hour % 12 + (period[0].toLowerCase() === 'p' ? 12 : 0)) * 60 + minute : hour * 60 + minute;
+      });
+      if (minutes.some(value => !Number.isFinite(value))) return null;
+      const [start, reportedEnd] = minutes;
+      const end = reportedEnd === 0 ? 24 * 60 : reportedEnd;
+      for (let index = 2; index < minutes.length; index += 2) {
+        // The same shift header can repeat on continuation pages.
+        if (minutes[index] !== start || (minutes[index + 1] || 24 * 60) !== end) return null;
+      }
+      return { start, end };
+    }
+
+    function isOvernightWindow(time) {
+      const range = shiftRange(time);
+      return Boolean(range && range.start >= 21 * 60 && range.start < range.end && range.end <= 24 * 60);
+    }
+
+    function overnightEvidence(text) {
+      return evidence(text, overnightStatus, sentence => /\b(?:not|never|wasn['’]t)\s+(?:asleep|sleeping|awake)\b/i.test(sentence));
+    }
+
+    function onlyOvernightSkillStatus(text) {
+      return !teachingAction.test(text) && !observedActivities.test(text) &&
+        (missing.test(text) || explicitNone.test(text) || Boolean(overnightEvidence(text)) || noOvernightSkills.test(text));
+    }
+
+    function routineOvernightNote(sections) {
+      if (!isOvernightWindow(sections.shiftTime)) return false;
+      const summary = sections.respite ?? '';
+      const skills = sections.skills ?? '';
+      return !observedActivities.test(summary) && onlyOvernightSkillStatus(skills) &&
+        Boolean(overnightEvidence(summary) || overnightEvidence(skills));
+    }
+
+    function respiteAudit(sections, raw) {
+      const summary = noteField(sections, raw, 'respite');
+      if (isOvernightWindow(sections.shiftTime) && !observedActivities.test(summary)) {
+        return [{ title: 'Overnight status', findings: [
+          criterion('Member’s overnight status', overnightEvidence(summary),
+            'For a shift within 9 PM to midnight, document the member’s observed sleep or overnight status.',
+            '“At [documented check or time], the member was [observed sleep or overnight status].” Describe only the checks and status recorded.')
+        ] }];
+      }
+      return [{ title: 'Summary details', findings: respiteFindings(summary) }];
+    }
+
+    const coachingSkill = /\b(?:coping skills? of|skill of|(?:importance of|practice|teach\w* .{0,35}? (?:to|how)) shar(?:e|ing)|sharing is important|self[- ]regulat\w*|star breathing|deep breathing|breathing techniques?|positive memor(?:y|ies)|problem.solving|communication skills|conflict resolution)\b/i;
+    const coachingTeaching = /\b(?:DSP|staff|coach|mentor|I)\s+(?:(?:then|also|did)\s+)*(?:coached|taught|modeled|modelled|demonstrated|prompted|guided|reminded|explained|showed|role.played with|practiced .{1,65} with|suggested (?:a )?(?:brain )?break|used (?:a )?memory exercise)\b|\b(?:DSP|staff|coach|mentor) and (?:the )?(?:member|youth|client) (?:also )?(?:practiced|worked on)\b|\b(?:member|youth|client) and (?:the )?(?:DSP|staff|coach|mentor) (?:also )?(?:practiced|worked on)\b/i;
+    const coachingSupport = /\b(?:independent(?:ly)?|(?:verbal|visual|gestural|physical) (?:prompts?|cues?|reminders?|instructions?|assistance|guidance)|step[- ]by[- ]step|without (?:a |staff )?(?:prompt\w*|assistance|help|cue\w*)|(?:one|two|\d+) (?:prompt\w*|reminders?|cues?)|hand-over-hand)\b|\b(?:DSP|staff|coach|mentor|I)\s+(?:(?:then|also|did)\s+)*(?:modeled|modelled|demonstrated|showed|reminded (?:him|her|them|(?:the )?(?:member|youth|client)) to|explained (?:how|why|what|when))\b/i;
+
+    function coachingResponse(text, memberLabel = '') {
+      const firstName = memberLabel.split(/\s/, 1)[0]?.replace(/[^\p{L}'’-]/gu, '');
+      const subject = firstName ? 'member|youth|client|he|she|they|' + firstName : 'member|youth|client|he|she|they';
+      const action = 'snatched|grabbed|took|shared|replied|used|self[- ]regulated|rejoined|resumed|calmed down|de-?escalated|became upset|got upset|did (?:no|not) want to|was able to';
+      return evidence(text, new RegExp('\\b(?:' + subject + ')\\s+(?:(?:then|also|successfully)\\s+)*(?:' + action + ')\\b', 'i'));
+    }
+
+    function skillAudit(sections, raw, field = 'skills') {
+      const general = field === 'general';
+      const fieldLabel = general ? 'General Summary box' : 'Skill Building Activities box';
+      const skillText = noteField(sections, raw, field);
+      if (placeholderText.test(skillText)) {
+        return [{ title: 'Skill practice details', findings: [
+          criterion('Placeholder text', '', 'Verify whether this is a test record. For actual skill building, document the skill, staff intervention, support level, and observed outcome.',
+            'If actual skill building occurred, use the original observations: “Staff [action] to practice [skill]. The member [observable response] with [support level, if needed].”')
+        ] }];
+      }
+      if (!general && isOvernightWindow(sections.shiftTime) && onlyOvernightSkillStatus(skillText)) {
+        return [{ title: 'Overnight status', findings: [
+          { label: 'Skill practice', status: 'skip', quote: skillText, feedback: 'The recorded shift is within 9 PM to midnight, and the box contains no documented skill practice.' }
+        ] }];
+      }
+      if (general && explicitNone.test(skillText)) {
+        return [{ title: 'Skill practice details', findings: [
+          criterion('Skill-building service', '', 'The General Summary indicates no skill practice or marks it inapplicable. Verify what service occurred.',
+            'If skill building occurred, document the skill, staff intervention, support level, and observed response from the original observations. If no service occurred, verify how the note should be handled.')
+        ] }];
+      }
+      if (explicitNone.test(skillText)) {
+        return [{ title: 'Skill practice', findings: [
+          { label: 'Skill practice', status: 'skip', quote: skillText, feedback: 'The note indicates no targeted skill practice or marks the field inapplicable. Confirm that this fits the shift.' }
+        ] }];
+      }
+      if (missing.test(skillText)) {
+        return [{ title: 'Skill practice', findings: [
+          criterion(fieldLabel, '', 'The auditor found no activity text in that field. Compare this result with the original note.',
+            'If the source box is filled, review its text directly. If it is blank, verify whether skill building occurred before requesting an amendment.')
+        ] }];
+      }
+
+      const narrative = general ? skillText.replace(/\s*\n\s*/g, ' ')
+        .split(/(?<=[.!?])\s+/)
+        .filter(sentence => !/\b(?:guardian|parents?|caregiver|mom and dad)\s+(?:reported|informed|said|told|stated|shared|mentioned|tell)\b|\b(?:per|according to) (?:the )?(?:guardian|parent|caregiver)\b/i.test(sentence))
+        .join(' ') : skillText;
+      const prose = narrative.replace(/\s*\n\s*/g, ' ');
+      const activities = documentedActivities(prose);
+      if (general && /\b(?:sharing|taking turns)\b/i.test(prose) && /\blegos?\b/i.test(prose)) {
+        activities.push('the Lego sharing activity');
+      }
+      if (general && /\b(?:a|the) board game\b/i.test(prose)) activities.push('the board game');
+      if (general && /\b(?:carrying|recall\w*|remember\w*|shar\w*|focus on) (?:a )?positive memory\b/i.test(prose)) {
+        activities.push('the positive memory exercise');
+      }
+      if (general && /\bbreathing techniques?\b/i.test(prose)) activities.push('breathing practice');
+      const promptContext = evidence(prose, /\bfollowed (?:all |the )?prompts\b/i);
+      const promptedActivities = documentedActivities(promptContext);
+      const knownActivity = general && activities.length
+        ? 'During ' + new Intl.ListFormat('en', { type: 'disjunction' }).format(activities)
+        : activityIntro(activities);
+      const teachingSuggestion = promptedActivities.length
+        ? '“' + activityIntro(promptedActivities) + ', staff used [specific instruction or cue] for [step the member was prompted to do].”'
+        : '“' + knownActivity + ', staff [specific instruction, cue, demonstration, or assistance] for [step supported].”';
+      const levelSuggestion = promptedActivities.length
+        ? activityIntro(promptedActivities) + ', the member followed prompts. Specify [type of prompt or assistance] and [amount of support, if recorded].'
+        : '“' + knownActivity + ', the member [step completed] with [type or amount of support].” Add which steps were done independently if observed.';
+
+      const target = evidence(narrative, describedSkill) || (general
+        ? evidence(narrative, coachingSkill)
+        : evidence(narrative, /\b(?:practice|practiced|worked on|target(?:ed)?|goal|skill)\b/i, sentence => !activity.test(sentence)));
+      const teaching = evidence(narrative, teachingAction) || evidence(narrative, documentedTeaching) ||
+        (general && evidence(narrative, coachingTeaching));
+      const response = (general && coachingResponse(narrative, sections.member)) ||
+        skillOutcomeEvidence(narrative);
+      const findings = [
+        criterion('Target skill', target,
+          'Name the specific skill the member practiced or was offered a chance to practice.',
+          '“' + knownActivity + ', the member practiced [specific skill or step].”'),
+        criterion('Staff teaching or practice support', teaching,
+          'Identify the specific instruction, cue, demonstration, or assistance staff used and which step it supported.',
+          teachingSuggestion),
+        criterion('Support level', evidence(narrative, general ? coachingSupport : supportLevel) ||
+          (general && evidence(narrative, noAdditionalSupport)),
+          'Specify the type of prompting or assistance and, if applicable, which steps the member completed independently.',
+          levelSuggestion),
+        criterion('Observed response or outcome', response,
+          'Identify what the member did, completed, left unfinished, or declined.',
+          '“' + knownActivity + ', the member [observable action, words, or response to staff support].” Include what the member completed or declined if observed.')
+      ];
+      const titledActivities = skillText.split(/(?=^(?:Independent Living Skills|Positive Peer Interaction|Social Skills)\s*[-–—:]\s*)/im);
+      for (const entry of titledActivities) {
+        const heading = /^(?:Positive Peer Interaction|Social Skills)\s*[-–—:]\s*(.+)/i.exec(entry);
+        if (!heading || !/\b(?:television|TV|movie|video|recreational activity)\b/i.test(entry)) continue;
+        const peerAction = /\b(?:asked|answered|greeted|invited|offered|shared (?:a|an|the) (?:turn|item|materials?)|took turns|waited for .*? turn|responded to (?:a|the) peer|spoke with|said to|discuss(?:ed|ing) shared interests|engag(?:ed|ing) in conversation)\b/i;
+        const teaching = evidence(entry, teachingAction) || evidence(entry, documentedTeaching);
+        if (!teaching && !evidence(entry, peerAction)) {
+          const peerActivities = documentedActivities(entry);
+          const peerContext = peerActivities.length ? activityIntro(peerActivities) : 'During the shared activity described in the note';
+          findings.push(criterion('Peer interaction during ' + heading[1].trim(), '',
+            'If targeted social skill practice occurred, identify what staff taught or prompted and what the member actually said or did with peers.',
+            '“' + peerContext + ', staff [specific social skill modeled or prompted, if observed]. The member [observable interaction with a peer] with [support level, if needed].” If staff only supervised, ask the reviewer to verify how the activity was classified.'));
+        }
+      }
+      return [{ title: 'Skill practice details', findings }];
+    }
+
+    function renderAudit(panel, groups) {
+      const findings = groups.flatMap(group => group.findings);
+      const needsReview = findings.filter(finding => finding.status === 'review').length;
+      $(panel + '-status').textContent = needsReview
+        ? needsReview + (needsReview === 1 ? ' item needs a closer look.' : ' items need a closer look.')
+        : 'The text checks flagged no gaps in the supplied content.';
+      const results = $(panel + '-findings');
+      results.replaceChildren();
+      const badges = { found: 'Evidence found', review: 'Needs review', skip: 'Inapplicable as recorded' };
+      for (const group of groups) {
+        const section = document.createElement('div');
+        section.className = 'section';
+        const title = document.createElement('h3');
+        title.textContent = group.title;
+        section.append(title);
+        for (const finding of group.findings) {
+          const item = document.createElement('div');
+          item.className = 'finding';
+          const header = document.createElement('div');
+          header.className = 'finding-head';
+          const name = document.createElement('strong');
+          name.textContent = finding.label;
+          const badge = document.createElement('span');
+          badge.className = 'tag ' + finding.status;
+          badge.textContent = badges[finding.status];
+          header.append(name, badge);
+          item.append(header);
+          if (finding.quote) {
+            const quote = document.createElement('blockquote');
+            quote.className = 'evidence';
+            quote.textContent = finding.quote;
+            item.append(quote);
+          }
+          if (finding.feedback) {
+            const message = document.createElement('p');
+            message.textContent = finding.feedback;
+            item.append(message);
+          }
+          section.append(item);
+        }
+        results.append(section);
+      }
+      $(panel + '-results-title').focus();
+    }
+
+    const panels = [
+      {
+        id: 'respite',
+        audit: respiteAudit,
+        sample: 'The member had a good day. Staff supervised during dinner.'
+      },
+      {
+        id: 'skill',
+        audit: skillAudit,
+        sample: 'Staff offered practice in wiping the table. Staff demonstrated a step and gave one verbal reminder. The member wiped their place setting and left the rest of the table unfinished.'
+      },
+      {
+        id: 'coaching',
+        audit: (sections, raw) => skillAudit(sections, raw, 'general'),
+        sample: 'The member practiced turn-taking during a board game. The DSP modeled asking for a turn and gave one verbal reminder during the game. The member asked for a turn and waited for the peer to finish.'
+      }
+    ];
+
+    for (const { id, audit, sample } of panels) {
+      const form = $(id + '-form');
+      const input = $(id + '-note');
+      const status = $(id + '-status');
+      const findings = $(id + '-findings');
+      const run = () => {
+        const raw = input.value.trim();
+        if (!raw) {
+          findings.replaceChildren();
+          status.textContent = 'Paste note text before running the audit.';
+          input.focus();
+          return;
+        }
+        renderAudit(id, audit(splitNote(raw), raw));
+      };
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        run();
+      });
+      input.addEventListener('input', () => {
+        if (!findings.children.length) return;
+        findings.replaceChildren();
+        status.textContent = 'Run this audit again to review the updated text.';
+      });
+      $(id + '-sample').addEventListener('click', () => {
+        input.value = sample;
+        run();
+      });
+      $(id + '-clear').addEventListener('click', () => {
+        form.reset();
+        findings.replaceChildren();
+        status.textContent = 'Run this audit to see feedback.';
+        input.focus();
+      });
+    }
+  </script>
+  <script src="New Hope - PDF Reader.js" defer></script>
+  <script src="New Hope - Batch PDF Audit.js" defer></script>
+</body>
+</html>

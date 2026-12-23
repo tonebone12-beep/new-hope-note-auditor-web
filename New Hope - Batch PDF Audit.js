@@ -1,0 +1,699 @@
+'use strict';
+
+(() => {
+  const form = document.getElementById('batch-form');
+  const input = document.getElementById('batch-file');
+  const exclude = document.getElementById('batch-exclude');
+  const runButton = document.getElementById('batch-run');
+  const status = document.getElementById('batch-status');
+  const result = document.getElementById('batch-result');
+  const memo = document.getElementById('batch-memo');
+  const memoView = document.getElementById('batch-memo-view');
+
+  function noteIdentity(line) {
+    const match = /^(Note (?:ID|number|#)|Report ID|Record ID|Member Name|Member)(?:\s*:\s*|\t+)(\S.*)$/i.exec(line);
+    if (!match) return null;
+    const member = /^member/i.test(match[1]);
+    if (member && match[2].split(/\s+/).length > 6) return null;
+    return { key: member ? 'member' : 'id', value: match[2].trim() };
+  }
+
+  function headingKey(line) {
+    return headings.find(([, pattern]) => pattern.test(line))?.[0];
+  }
+
+  function serviceKey(line) {
+    const key = headingKey(line);
+    return key === 'respite' || key === 'skills' || key === 'general' ? key : '';
+  }
+
+  function generalNoteType(line) {
+    if (/^(?:Behavior(?:al)? Coach(?:ing)?)(?: Progress)? Notes?\b/i.test(line)) return 'Behavior Coaching';
+    if (/^(?:Mentor(?:ing|ship)?)(?: Progress)? Notes?\b/i.test(line)) return 'Mentoring';
+    return '';
+  }
+
+  const noteHeaderFields = ['member', 'serviceDate', 'shiftTime'];
+
+  function textRows(fragments) {
+    const rows = [];
+    for (const fragment of [...fragments].sort((a, b) => b.y - a.y || a.x - b.x)) {
+      const last = rows.at(-1);
+      if (!last || Math.abs(last.y - fragment.y) > 3) rows.push({ y: fragment.y, fragments: [fragment] });
+      else last.fragments.push(fragment);
+    }
+    return rows.map(row => {
+      row.fragments.sort((a, b) => a.x - b.x);
+      const text = row.fragments.map((fragment, index, items) => {
+        if (!index) return fragment.text;
+        const before = items[index - 1];
+        const gap = fragment.x - before.x - before.width;
+        return (gap > Math.max(12, fragment.size * 1.2) ? '\t' : ' ') + fragment.text;
+      }).join('');
+      return { y: row.y, x: row.fragments[0].x, text };
+    });
+  }
+
+  function borderedCells(operatorList, ops) {
+    const cells = [];
+    if (!operatorList) return cells;
+    const horizontal = [];
+    const vertical = [];
+    const borders = [ops.stroke, ops.closeStroke, ops.fillStroke, ops.eoFillStroke, ops.closeFillStroke];
+    let transform = new DOMMatrix();
+    const saved = [];
+    for (const [index, op] of operatorList.fnArray.entries()) {
+      const args = operatorList.argsArray[index];
+      if (op === ops.save) saved.push(transform);
+      else if (op === ops.restore) transform = saved.pop() ?? new DOMMatrix();
+      else if (op === ops.transform) transform = transform.multiply(new DOMMatrix(args));
+      else if (op === ops.constructPath && borders.includes(args?.[0]) && !transform.b && !transform.c) {
+        const path = args[1]?.[0];
+        if (path?.length === 6 && path[0] === 0 && path[3] === 1) {
+          const start = transform.transformPoint({ x: path[1], y: path[2] });
+          const end = transform.transformPoint({ x: path[4], y: path[5] });
+          if (Math.abs(start.y - end.y) <= 0.25 && Math.abs(start.x - end.x) > 1) {
+            horizontal.push({ y: start.y, left: Math.min(start.x, end.x), right: Math.max(start.x, end.x) });
+          } else if (Math.abs(start.x - end.x) <= 0.25 && Math.abs(start.y - end.y) > 1) {
+            vertical.push({ x: start.x, bottom: Math.min(start.y, end.y), top: Math.max(start.y, end.y) });
+          }
+        }
+        if (!path?.length || path.length % 13) continue;
+        for (let offset = 0; offset < path.length; offset += 13) {
+          const [move, x1, y1, first, x2, y2, second, x3, y3, third, x4, y4, close] = path.slice(offset, offset + 13);
+          // PDF.js encodes an axis-aligned closed rectangle as four corner points.
+          if (move !== 0 || first !== 1 || second !== 1 || third !== 1 || close !== 4 ||
+              !((x1 === x4 && x2 === x3 && y1 === y2 && y3 === y4) ||
+                (x1 === x2 && x3 === x4 && y1 === y4 && y2 === y3))) continue;
+          const a = transform.transformPoint({ x: x1, y: y1 });
+          const b = transform.transformPoint({ x: x3, y: y3 });
+          const cell = { left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), bottom: Math.min(a.y, b.y), top: Math.max(a.y, b.y) };
+          if (cell.right - cell.left > 25 && cell.top - cell.bottom >= 10) cells.push(cell);
+        }
+      }
+    }
+    return [...cells, ...cellsFromEdges(horizontal, vertical)];
+  }
+
+  function cellsFromEdges(horizontal, vertical) {
+    if (!horizontal.length || !vertical.length) return [];
+    const tracked = [];
+    for (const edge of horizontal.sort((a, b) => b.y - a.y || a.left - b.left)) {
+      const row = tracked.at(-1);
+      if (row && Math.abs(row.y - edge.y) <= 0.25 && edge.left <= row.right + 0.5 && edge.right >= row.left - 0.5) {
+        row.left = Math.min(row.left, edge.left);
+        row.right = Math.max(row.right, edge.right);
+      } else tracked.push({ ...edge });
+    }
+    const cells = [];
+    for (const [index, top] of tracked.entries()) {
+      if (top.right - top.left <= 25) continue;
+      const bottom = tracked.slice(index + 1).find(edge => top.y - edge.y >= 10 &&
+        Math.abs(top.left - edge.left) <= 0.5 && Math.abs(top.right - edge.right) <= 0.5);
+      const leftEnd = borderEnd(vertical, top.left, top.y);
+      const rightEnd = borderEnd(vertical, top.right, top.y);
+      if (bottom && Math.max(leftEnd, rightEnd) <= bottom.y + 0.5) {
+        cells.push({ left: top.left, right: top.right, top: top.y, bottom: bottom.y });
+      } else if (!bottom && Math.abs(leftEnd - rightEnd) <= 0.5 && top.y - leftEnd >= 10) {
+        // Continued cells can have continuous side borders and no bottom rule on this page.
+        cells.push({ left: top.left, right: top.right, top: top.y, bottom: Math.max(leftEnd, rightEnd) });
+      }
+    }
+    return cells;
+  }
+
+  function borderEnd(edges, x, top) {
+    const segments = edges.filter(edge => Math.abs(edge.x - x) <= 0.5 && edge.bottom < top)
+      .sort((a, b) => b.top - a.top);
+    let coveredTo = top;
+    for (const segment of segments) {
+      if (segment.top < coveredTo - 0.5) break;
+      coveredTo = Math.min(coveredTo, segment.bottom);
+    }
+    return coveredTo;
+  }
+
+  function insideCell(fragment, cell) {
+    return fragment.x >= cell.left - 1 && fragment.x < cell.right &&
+      fragment.y > cell.bottom && fragment.y < cell.top;
+  }
+
+  function textFragments(textItems) {
+    return textItems.filter(item => item.str?.trim() && item.transform)
+      .map(item => ({ text: item.str.trim(), x: item.transform[4], y: item.transform[5], width: item.width, size: item.height }));
+  }
+
+  function pageFooter(fragments, view) {
+    const [left, bottom, right, top] = view;
+    const rightEdge = left + (right - left) / 3;
+    const topEdge = bottom + Math.min(78, (top - bottom) * 0.12);
+    const candidates = fragments.filter(fragment => fragment.x < rightEdge && fragment.y < topEdge);
+    for (const row of textRows(candidates).reverse()) {
+      const text = row.text.replace(/\s+/g, ' ').trim();
+      const reference = /^(?:note(?:\s+(?:id|number|ref(?:erence)?|#))?|record(?:\s+id)?|report\s+id)\s*[:#]?\s*((?=[a-z0-9-]*\d)[a-z0-9]+(?:-[a-z0-9]+)*)$/i.exec(text);
+      const counter = /^(Page\s+)?(\d{1,4})(?:\s*(?:of|\/)\s*(\d{1,4}))?$/i.exec(text);
+      const bareReference = /^(?:#\s*)?(\d{5,})$/.exec(text);
+      if (!reference && !counter && !bareReference) continue;
+      const skip = new Set(candidates.filter(fragment => Math.abs(fragment.y - row.y) <= 3));
+      if (reference || bareReference) return { kind: 'id', value: (reference ?? bareReference)[1], skip };
+      if (counter[1] || counter[3]) {
+        const index = Number(counter[2]);
+        const total = Number(counter[3]) || 0;
+        if (index < 1 || (total && index > total)) continue;
+        return { kind: 'page', index, total, skip };
+      }
+      return { kind: 'number', value: counter[2], skip };
+    }
+    return null;
+  }
+
+  function skillNarrativeCell(timeCell, leftCell, adjacent, cells) {
+    const nextLabel = cells.filter(cell => Math.abs(cell.left - leftCell.left) <= 3 &&
+        Math.abs(cell.right - leftCell.right) <= 12 && cell.top <= leftCell.bottom + 3)
+      .sort((a, b) => b.top - a.top)[0];
+    const lowerBoundary = nextLabel?.top ?? -Infinity;
+    return adjacent.find(cell => cell.top <= timeCell.bottom + 2 && cell.top >= timeCell.bottom - 12 &&
+      cell.top > lowerBoundary + 2 && cell.bottom >= lowerBoundary - 3);
+  }
+
+  function pageLines(fragments, operatorList, ops) {
+    const cells = borderedCells(operatorList, ops);
+    const consumed = new Set();
+    const fields = [];
+    const labels = fragments.filter(fragment => serviceKey(fragment.text) || noteHeaderFields.includes(headingKey(fragment.text)));
+    for (const code of labels.filter(fragment => /^(?:H2014|S515[01])$/i.test(fragment.text))) {
+      if (labels.some(label => serviceKey(label.text) === serviceKey(code.text) &&
+          !/^(?:H2014|S515[01])$/i.test(label.text) && code.x - label.x >= 96 && code.y >= label.y)) {
+        consumed.add(code);
+      }
+    }
+    for (const label of labels) {
+      if (consumed.has(label)) continue;
+      const skill = serviceKey(label.text) === 'skills';
+      const headerField = noteHeaderFields.includes(headingKey(label.text));
+      const left = cells.filter(cell => insideCell(label, cell) && label.x + label.width <= cell.right + 2)
+        .sort((a, b) => a.right - a.left - (b.right - b.left))[0];
+      if (!left) continue;
+      const adjacent = cells.filter(cell => cell.left >= left.right - 2 && cell.left <= left.right + 12)
+        .sort((a, b) => b.top - a.top || a.bottom - b.bottom);
+      // A short value box can end above the baseline of its label in a taller left cell.
+      let right = adjacent.find(cell => Math.abs(cell.top - left.top) <= 3) ??
+        adjacent.find(cell => cell.top <= left.top + 3 && cell.top > left.bottom && cell.bottom < label.y + 2);
+      if (!right) continue;
+      let body = fragments.filter(fragment => !consumed.has(fragment) && insideCell(fragment, right));
+      let rows = textRows(body);
+      if (skill && rows.length && rows.every(row => skillTimeRow(row.text))) {
+        for (const fragment of body) consumed.add(fragment);
+        const narrative = skillNarrativeCell(right, left, adjacent, cells);
+        if (narrative) {
+          right = narrative;
+          body = fragments.filter(fragment => !consumed.has(fragment) && insideCell(fragment, right));
+          rows = textRows(body);
+        }
+      }
+      consumed.add(label);
+      for (const fragment of body) consumed.add(fragment);
+      // Emit the labeled field ahead of its contents even when the label is vertically centered.
+      const narrativeRows = skill ? rows.filter(row => !skillTimeRow(row.text)) : rows;
+      const labelRow = { y: right.top + 0.1, x: label.x, text: label.text };
+      if (headerField) {
+        labelRow.text = label.text.replace(/:$/, '') + ': ' + narrativeRows.map(row => row.text).join(' ');
+        fields.push(labelRow);
+      } else {
+        fields.push(labelRow, ...narrativeRows);
+      }
+      fields.push({ y: right.bottom + 0.1, x: label.x, text: 'End audited field:' });
+    }
+    return [...textRows(fragments.filter(fragment => !consumed.has(fragment))), ...fields]
+      .sort((a, b) => b.y - a.y || a.x - b.x)
+      .map(row => row.text);
+  }
+
+  function addFormValues(lines, annotations) {
+    for (const annotation of annotations) {
+      if (annotation.subtype !== 'Widget' || !annotation.fieldValue) continue;
+      const value = [annotation.fieldValue].flat().join(', ').trim();
+      const labels = [annotation.alternativeText, annotation.fieldName].filter(Boolean)
+        .map(label => label.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_]+/g, ' ').trim());
+      const label = labels.find(candidate => headingKey(candidate) || noteIdentity(candidate + ': ' + value));
+      if (!label || !value) continue;
+      const key = headingKey(label);
+      const index = lines.findIndex(line => line.replace(/:$/, '').trim().toLowerCase() === label.toLowerCase());
+      if (index >= 0) {
+        lines[index] = label.replace(/:$/, '') + ': ' + value;
+      } else if (!key || !lines.some(line => headingKey(line) === key)) {
+        lines.push(label.replace(/:$/, '') + ': ' + value);
+      }
+    }
+  }
+
+  async function readPages(file) {
+    const pdf = await loadRespitePdfReader();
+    const task = pdf.getDocument({
+      data: new Uint8Array(await file.arrayBuffer()),
+      useWasm: false,
+      isEvalSupported: false,
+      disableFontFace: true,
+      useSystemFonts: true,
+      enableXfa: false,
+      stopAtErrors: true
+    });
+    try {
+      const document = await task.promise;
+      const pages = [];
+      for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
+        status.textContent = 'Reading page ' + pageNumber + ' of ' + document.numPages + '…';
+        try {
+          const page = await document.getPage(pageNumber);
+          const content = await page.getTextContent();
+          const hasFieldLabel = content.items.some(item => {
+            const label = item.str?.trim() ?? '';
+            return serviceKey(label) || noteHeaderFields.includes(headingKey(label));
+          });
+          const operatorList = hasFieldLabel ? await page.getOperatorList().catch(() => null) : null;
+          const fragments = textFragments(content.items);
+          const footer = pageFooter(fragments, page.view);
+          const lines = pageLines(footer ? fragments.filter(fragment => !footer.skip.has(fragment)) : fragments, operatorList, pdf.OPS);
+          const annotations = await page.getAnnotations().catch(() => []);
+          addFormValues(lines, annotations);
+          const readable = lines.some(line => /\p{L}/u.test(line) && !/^\s*page\s+\d+(?:\s+of\s+\d+)?\s*$/i.test(line));
+          pages.push(readable
+            ? { number: pageNumber, lines, footer }
+            : { number: pageNumber, problem: 'No readable note text was extracted. The page may be scanned or blank.' });
+          page.cleanup();
+        } catch {
+          pages.push({ number: pageNumber, problem: 'The PDF reader could not extract text from this page.' });
+        }
+      }
+      return pages;
+    } finally {
+      await task.destroy();
+    }
+  }
+
+  function resolveFooter(footer, previous) {
+    if (footer?.kind !== 'number') return footer;
+    const index = Number(footer.value);
+    if (footer.value === '1' || (previous?.kind === 'page' && index === previous.index + 1)) {
+      return { kind: 'page', index, total: 0 };
+    }
+    return { kind: 'id', value: footer.value };
+  }
+
+  function footerRelation(previous, current) {
+    if (!current) return '';
+    if (current.kind === 'page') {
+      if (current.index === 1) return 'new';
+      if (previous?.kind === 'page' && current.index === previous.index + 1 &&
+          (!previous.total || current.index <= previous.total) &&
+          (!previous.total || !current.total || previous.total === current.total)) return 'continuation';
+      return 'unlinked';
+    }
+    if (previous?.kind === 'id') return previous.value === current.value ? 'continuation' : 'new';
+    return '';
+  }
+
+  function collectNotes(pages) {
+    const notes = [];
+    const coverage = [];
+    const continuedHeading = { respite: 'Respite summary:', skills: 'Skill Building Activities:', general: 'General Summary:' };
+    const createNote = () => ({
+      lines: [], pages: new Set(), services: new Set(), id: '', member: '',
+      openField: '', footer: null, footerId: '', generalType: ''
+    });
+    let note = createNote();
+    function finishNote() {
+      if (note.services.size) notes.push(note);
+      else if (note.pages.size) {
+        coverage.push({ pages: [...note.pages], reason: 'Readable text had no recognizable service summary or activity section.' });
+      }
+      note = createNote();
+    }
+
+    function appendLine(line, page, heading = headingKey(line)) {
+      note.lines.push(line);
+      note.pages.add(page);
+      if (Object.hasOwn(continuedHeading, heading)) note.openField = heading;
+      else if (heading && !/^End audited field:/i.test(line)) note.openField = '';
+    }
+
+    function rememberFooter(footer, page) {
+      if (!footer || !note.pages.has(page)) return;
+      note.footer = footer;
+      if (footer.kind === 'id') note.footerId = footer.value;
+    }
+
+    for (const page of pages) {
+      if (page.problem) {
+        finishNote();
+        continue;
+      }
+      const footer = resolveFooter(page.footer, note.footer);
+      const relation = footerRelation(note.footer, footer);
+      const finishedNumbering = note.footer?.kind === 'page' && note.footer.total === note.footer.index;
+      if (relation === 'new' || finishedNumbering) finishNote();
+      const generalType = page.lines.map(generalNoteType).find(Boolean);
+      const generalPage = generalType || page.lines.some(line => serviceKey(line) === 'general') ||
+        (relation === 'continuation' && note.services.has('general'));
+      let lines = page.lines.filter(line => !generalNoteType(line) &&
+        !(generalPage && /^(?:H2014|S515[01])$/i.test(line)) &&
+        !/^(?:page\s+\d+(?:\s+of\s+\d+)?|\d+\s*\/\s*\d+|MMIC\s*\/\s*RBHA|Respite Report Note)$/i.test(line));
+      if (generalType) {
+        const header = lines.findIndex(line => headingKey(line) === 'member');
+        if (header >= 0) {
+          lines = lines.slice(header);
+          if (relation !== 'continuation' && note.services.size) finishNote();
+        }
+      }
+      if (!lines.some(line => serviceKey(line) || noteIdentity(line)) &&
+          lines.some(line => /^Included Members(?:\s+Progress Notes)?$|^Members Included in This Report$/i.test(line.replace(/\s+/g, ' ').trim())) &&
+          lines.some(line => /Progress Notes|Members Included in This Report/i.test(line))) {
+        finishNote();
+        continue;
+      }
+      if (!lines.some(line => serviceKey(line) || noteIdentity(line)) &&
+          (generalType || lines.some(line => /^Respite\s+Progress\s+Notes$/i.test(line))) &&
+          lines.some(line => /\bApproval Date\b/i.test(line))) {
+        finishNote();
+        continue;
+      }
+      const firstIdentity = noteIdentity(lines[0] ?? '');
+      const matchesCurrent = Boolean(firstIdentity && note[firstIdentity.key] === firstIdentity.value);
+      const linkedByFooter = relation === 'continuation' && (!firstIdentity || matchesCurrent || !note[firstIdentity.key]);
+      let start = matchesCurrent ? 1 : 0;
+      // A repeated identifier may be followed by other running form headers.
+      if (matchesCurrent || linkedByFooter) {
+        while (start < lines.length && ['metadata', ...noteHeaderFields].includes(headingKey(lines[start]))) {
+          const line = lines[start];
+          const identity = noteIdentity(line);
+          if (identity && note[identity.key] && note[identity.key] !== identity.value) break;
+          if (identity) note[identity.key] = identity.value;
+          if (headingKey(line) === 'shiftTime' || headingKey(line) === 'serviceDate') {
+            note.lines.push(line);
+            if (headingKey(line) === 'shiftTime' && (/[:\t]\s*$/.test(line) || !/[:\t]/.test(line))) {
+              const value = lines[start + 1];
+              if (value && shiftRange(value)) note.lines.push(lines[++start]);
+            }
+          }
+          start += 1;
+        }
+      }
+      if (relation === 'unlinked' && !matchesCurrent) {
+        coverage.push({ pages: [page.number], reason: 'The bottom-left page number indicates a continuation, but its prior submission could not be linked.' });
+        finishNote();
+      }
+      const canContinue = note.openField && (!firstIdentity || matchesCurrent || linkedByFooter);
+      if (canContinue && start < lines.length && !headingKey(lines[start]) && !noteIdentity(lines[start])) {
+        // Reopen the field after a bordered box ended at the prior page edge.
+        note.lines.push(continuedHeading[note.openField]);
+        while (start < lines.length && !headingKey(lines[start]) && !noteIdentity(lines[start])) {
+          appendLine(lines[start], page.number, '');
+          start += 1;
+        }
+      }
+      if (start === lines.length && (canContinue || matchesCurrent || linkedByFooter)) {
+        note.pages.add(page.number);
+        rememberFooter(footer, page.number);
+        continue;
+      }
+
+      const remaining = lines.slice(start);
+      const identities = remaining.map(noteIdentity).filter(Boolean);
+      const hasServiceHeading = generalType || remaining.some(serviceKey);
+      const sameId = matchesCurrent || linkedByFooter || identities.some(identity => identity.key === 'id' && identity.value === note.id);
+      if (!hasServiceHeading && !identities.length && !canContinue && !linkedByFooter) {
+        finishNote();
+        coverage.push({ pages: [page.number], reason: 'Readable text had no recognizable service heading or note identifier. Check for a continuation page or an unrecognized layout.' });
+        continue;
+      }
+      if (note.services.size && !sameId && !canContinue) {
+        if (!identities.length) {
+          coverage.push({ pages: [...note.pages, page.number], boundary: true, reason: 'A service heading appeared on a new page without a linking note ID. Verify whether the sections belong to the same note.' });
+        }
+        finishNote();
+      }
+      for (const line of remaining) {
+        const identity = noteIdentity(line);
+        const service = serviceKey(line);
+        if (identity && note.services.size && note[identity.key] !== identity.value &&
+            (note[identity.key] || (identity.key === 'id' && !linkedByFooter))) {
+          finishNote();
+        } else if (service && note.services.has(service) && !sameId) {
+          coverage.push({
+            pages: [...new Set([...note.pages, page.number])],
+            boundary: true,
+            reason: 'A service heading repeated without a clear new note identifier. The sections were audited separately; verify the boundary.'
+          });
+          finishNote();
+        }
+
+        if (identity) note[identity.key] = identity.value;
+        if (service) note.services.add(service);
+        appendLine(line, page.number);
+      }
+      if (generalType) {
+        note.generalType = generalType;
+        note.services.add('general');
+      }
+      rememberFooter(footer, page.number);
+    }
+    finishNote();
+    return { notes, coverage };
+  }
+
+  function overnightMemoContext(sections) {
+    const sleep = overnightEvidence(sections.respite ?? '');
+    if (!sleep) return null;
+    const recorded = (sections.shiftTime ?? '').replace(/\s+/g, ' ').trim();
+    let feedback;
+    if (!shiftRange(sections.shiftTime)) {
+      feedback = 'Sleep or overnight status was documented. The PDF did not yield a single clear start and end time for the 9 PM–midnight rule.';
+    } else if (!isOvernightWindow(sections.shiftTime)) {
+      feedback = 'Sleep or overnight status was documented. The extracted shift time (' + recorded.slice(0, 100) +
+        ') falls outside or extends past the 9 PM–midnight rule.';
+    } else if (observedActivities.test(sections.respite)) {
+      feedback = 'Sleep or overnight status was documented alongside an activity. The activity details still receive the regular respite checks.';
+    }
+    return feedback ? { label: 'Overnight rule status', feedback, quote: sleep } : null;
+  }
+
+  function auditNotes(notes, excludedReferences) {
+    let checked = 0;
+    const exceptions = [];
+    const overnightPages = new Set();
+    const reviewedPages = new Set();
+    let excludedNotes = 0;
+    for (const [index, note] of notes.entries()) {
+      if (excludedReferences.has(note.id) || excludedReferences.has(note.footerId)) {
+        excludedNotes += 1;
+        continue;
+      }
+      const text = note.lines.join('\n');
+      const sections = splitNote(text);
+      const pages = [...note.pages];
+      const general = note.services.has('general');
+      if (!general && routineOvernightNote(sections)) {
+        for (const page of pages) overnightPages.add(page);
+        continue;
+      }
+      for (const page of pages) reviewedPages.add(page);
+      for (const service of general ? ['general'] : note.services) {
+        const isRespite = service === 'respite';
+        const groups = isRespite ? respiteAudit(sections, text) : skillAudit(sections, general ? '' : text, service);
+        const findings = groups.flatMap(group => group.findings);
+        if (findings.every(finding => finding.status === 'skip')) continue;
+        const messages = findings.filter(finding => finding.status === 'review');
+        const context = isRespite && messages.length ? overnightMemoContext(sections) : null;
+        if (context) messages.unshift(context);
+        checked += 1;
+        if (messages.length) exceptions.push({
+          id: note.id, reference: note.footerId, number: index + 1, pages,
+          member: note.member || uniqueHeaderValue(sections.member),
+          serviceDate: uniqueHeaderValue(sections.serviceDate),
+          label: general ? (note.generalType ? note.generalType + ' · ' : '') + 'General Summary'
+            : isRespite ? 'S5151/S5150 Summary' : 'Skill Building Activities (H2014)', messages
+        });
+      }
+    }
+    return { checked, exceptions, overnightPages, reviewedPages, excludedNotes };
+  }
+
+  function pageLabel(pages) {
+    return (pages.length === 1 ? 'Page ' : 'Pages ') + pages.join(', ');
+  }
+
+  function uniqueHeaderValue(text = '') {
+    const values = [...new Set(text.split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean))];
+    return values.length === 1 ? values[0] : '';
+  }
+
+  function memoReport(fileName, pages, audit, coverage) {
+    const unreadable = pages.filter(page => page.problem);
+    const relevantCoverage = coverage.filter(issue => !issue.boundary ||
+      issue.pages.some(page => !audit.overnightPages.has(page) || audit.reviewedPages.has(page)));
+    const notes = new Map();
+    for (const exception of audit.exceptions) {
+      if (!notes.has(exception.number)) {
+        const locator = exception.id ? 'Note ID ' + exception.id :
+          exception.reference ? 'Note reference ' + exception.reference : 'PDF note ' + exception.number;
+        notes.set(exception.number, {
+          title: pageLabel(exception.pages) + ' · ' + locator,
+          identifiers: [
+            'Member: ' + (exception.member || 'Unclear in PDF'),
+            'Date of service: ' + (exception.serviceDate || 'Unclear in PDF')
+          ],
+          services: []
+        });
+      }
+      notes.get(exception.number).services.push(exception);
+    }
+    return {
+      file: fileName.replace(/[\r\n]/g, ' '),
+      summary: notes.size + (notes.size === 1 ? ' note' : ' notes') + ' to review · ' +
+        audit.exceptions.length + ' flagged fields · ' + audit.checked + ' fields audited · ' + pages.length + ' PDF pages',
+      excluded: audit.excludedNotes ? 'Notes excluded by request: ' + audit.excludedNotes : '',
+      empty: audit.checked ? 'No content gaps were flagged in the audited sections.' :
+        audit.overnightPages.size ? 'No notes were flagged for content review. Check the coverage below.' : 'No service sections could be audited.',
+      notes: [...notes.values()],
+      coverage: [
+        { title: 'Unreadable pages', items: unreadable.map(page => pageLabel([page.number]) + ': ' + page.problem) },
+        { title: 'Other coverage to verify', items: relevantCoverage.map(issue => pageLabel(issue.pages) + ': ' + issue.reason) }
+      ]
+    };
+  }
+
+  function findingDetails(message) {
+    const items = [['Why it was flagged', message.feedback]];
+    if (message.quote) {
+      const quote = message.quote.replace(/\s+/g, ' ');
+      items.push(['Evidence', '“' + quote.slice(0, 300) + (quote.length > 300 ? '…' : '') + '”']);
+    }
+    if (message.suggestion) items.push(['Suggested clarification', message.suggestion]);
+    return items;
+  }
+
+  const reviewReminder = 'Check the original notes and confirm page coverage before using this memo.';
+
+  function memoText(report) {
+    const lines = ['BATCH PDF AUDIT — EXCEPTIONS MEMO', '', report.file, report.summary];
+    if (report.excluded) lines.push(report.excluded);
+    if (!report.notes.length) lines.push('', report.empty);
+    for (const note of report.notes) {
+      lines.push('', '────────────────────────────────────────', note.title, ...note.identifiers);
+      for (const service of note.services) {
+        lines.push('', service.label);
+        for (const message of service.messages) {
+          lines.push('', '  ' + message.label);
+          for (const [label, content] of findingDetails(message)) lines.push('    ' + label + ': ' + content);
+        }
+      }
+    }
+    lines.push('', 'PAGE COVERAGE');
+    for (const group of report.coverage) {
+      lines.push('', group.title, ...(group.items.length ? group.items.map(item => '  - ' + item) : ['  None flagged.']));
+    }
+    lines.push('', reviewReminder);
+    return lines.join('\n');
+  }
+
+  function addMemoText(parent, tag, text, className) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+
+  function renderMemo(report) {
+    memoView.replaceChildren();
+    addMemoText(memoView, 'p', report.file, 'memo-summary');
+    addMemoText(memoView, 'p', report.summary, 'memo-summary');
+    if (report.excluded) addMemoText(memoView, 'p', report.excluded, 'memo-summary');
+    if (!report.notes.length) addMemoText(memoView, 'p', report.empty);
+    for (const note of report.notes) {
+      const card = addMemoText(memoView, 'article', '', 'memo-note');
+      addMemoText(card, 'h4', note.title);
+      addMemoText(card, 'p', note.identifiers.join(' · '), 'memo-summary');
+      for (const service of note.services) {
+        const section = addMemoText(card, 'section', '', 'memo-service');
+        addMemoText(section, 'h5', service.label);
+        for (const message of service.messages) {
+          const finding = addMemoText(section, 'div', '', 'memo-finding');
+          addMemoText(finding, 'strong', message.label);
+          for (const [label, content] of findingDetails(message)) {
+            const row = addMemoText(finding, 'p', '');
+            addMemoText(row, 'strong', label + ' ');
+            row.append(content);
+          }
+        }
+      }
+    }
+    const coverage = addMemoText(memoView, 'section', '', 'memo-coverage');
+    addMemoText(coverage, 'h4', 'Page coverage');
+    for (const group of report.coverage) {
+      addMemoText(coverage, 'p', group.title + (group.items.length ? '' : ' · None flagged'));
+      if (group.items.length) {
+        const items = addMemoText(coverage, 'ul', '');
+        for (const item of group.items) addMemoText(items, 'li', item);
+      }
+    }
+    addMemoText(coverage, 'p', reviewReminder, 'meta');
+  }
+
+  function clearResult() {
+    result.hidden = true;
+    memo.hidden = true;
+    memo.value = '';
+    memoView.replaceChildren();
+    status.textContent = '';
+  }
+  input.addEventListener('change', clearResult);
+  exclude.addEventListener('input', clearResult);
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const file = input.files[0];
+    if (!file || runButton.disabled) return;
+    const excludedReferences = new Set(exclude.value.split(/[\s,]+/).filter(Boolean));
+    input.disabled = exclude.disabled = runButton.disabled = true;
+    result.hidden = true;
+    status.textContent = 'Opening PDF…';
+    try {
+      const pages = await readPages(file);
+      const { notes, coverage } = collectNotes(pages);
+      const audit = auditNotes(notes, excludedReferences);
+      const report = memoReport(file.name, pages, audit, coverage);
+      memo.value = memoText(report);
+      renderMemo(report);
+      result.hidden = false;
+      status.textContent = 'Batch audit complete. Review the memo below.';
+    } catch (error) {
+      status.textContent = error?.name === 'PasswordException'
+        ? 'This PDF requires a password. Select an unlocked copy you are authorized to review.'
+        : 'The PDF could not be opened. Check that it is a valid PDF and that both local auditor script files are available.';
+    } finally {
+      input.disabled = exclude.disabled = runButton.disabled = false;
+    }
+  });
+
+  document.getElementById('batch-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(memo.value);
+      status.textContent = 'Memo copied.';
+    } catch {
+      memo.hidden = false;
+      memo.focus();
+      memo.select();
+      status.textContent = 'Memo selected. Use your browser’s Copy command.';
+    }
+  });
+
+  document.getElementById('batch-download').addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([memo.value], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'New-Hope-Batch-Audit-Memo.txt';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+})();

@@ -28,8 +28,8 @@
     .card { min-width: 0; padding: 20px; background: white; border: 1px solid var(--line); border-radius: 12px; }
     .field { display: grid; gap: 6px; margin-bottom: 15px; }
     label { font-weight: 650; }
-    textarea, button, input[type="text"] { font: inherit; }
-    textarea, input[type="text"] { width: 100%; padding: 10px; color: inherit; background: white; border: 1px solid #aabccc; border-radius: 7px; }
+    textarea, button { font: inherit; }
+    textarea { width: 100%; padding: 10px; color: inherit; background: white; border: 1px solid #aabccc; border-radius: 7px; }
     textarea { min-height: 240px; resize: vertical; line-height: 1.5; }
     input[type="file"] { font: inherit; width: 100%; min-width: 0; }
     .hint, .meta { font-size: 13px; color: var(--muted); }
@@ -59,13 +59,30 @@
     .batch { margin-bottom: 18px; }
     .batch form { margin-top: 10px; }
     .memo-summary { color: var(--muted); margin: 4px 0 14px; }
-    .memo-note { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 12px 0; }
-    .memo-note h4, .memo-coverage h4 { margin: 0 0 5px; font-size: 16px; }
-    .memo-note h5 { margin: 12px 0 4px; font-size: 14px; color: var(--accent); }
-    .memo-note h6 { margin: 12px 0 4px; font-size: 14px; }
-    .memo-service + .memo-service { border-top: 1px solid var(--line); margin-top: 12px; }
-    .memo-finding { margin-top: 8px; padding: 9px 11px; background: #f5f8fb; border-radius: 6px; }
-    .memo-finding p, .memo-coverage p { margin: 4px 0; font-size: 14px; overflow-wrap: anywhere; }
+    .memo-day { margin: 22px 0; }
+    .memo-day-header {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+      gap: 3px 12px; padding: 9px 12px; background: #253e57; color: #fff; border-radius: 7px;
+    }
+    .memo-day-header h4, .memo-coverage h4 { margin: 0; font-size: 16px; }
+    .memo-day-header span { font-size: 13px; }
+    .memo-note { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; overflow-wrap: anywhere; }
+    .memo-note-header {
+      padding: 10px 12px; background: #f2f5f8; border-bottom: 1px solid var(--line); border-radius: 7px 7px 0 0;
+    }
+    .memo-note-header h5 { margin: 0; font-size: 16px; }
+    .memo-locator { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+    .memo-services { display: grid; gap: 8px; padding: 10px; }
+    .memo-service {
+      padding: 8px; border-left: 3px solid var(--service-border); border-radius: 4px 7px 7px 4px; background: var(--service-bg);
+    }
+    .memo-service-respite { --service-border: #428579; --service-bg: #ecf6f3; }
+    .memo-service-skills { --service-border: #4779a7; --service-bg: #edf4fa; }
+    .memo-service-general { --service-border: #8168a0; --service-bg: #f4eff9; }
+    .memo-service h6 { margin: 0 0 6px; font-size: 13px; }
+    .memo-service .activity-result { margin: 0; background: #fff; }
+    .memo-service .activity-result + .activity-result { margin-top: 6px; }
+    .memo-coverage p { margin: 4px 0; font-size: 14px; overflow-wrap: anywhere; }
     .memo-coverage { margin-top: 16px; }
     .batch-memo {
       min-height: 0; height: clamp(220px, 40vh, 430px); margin: 10px 0 6px;
@@ -88,10 +105,6 @@
           <label for="batch-file">Submitted notes PDF</label>
           <input id="batch-file" type="file" accept=".pdf,application/pdf" aria-describedby="batch-help" required>
           <span id="batch-help" class="hint">Select a text-based PDF of respite, behavior coaching, or mentoring notes. Scanned pages without readable text are listed for manual review.</span>
-        </div>
-        <div class="field">
-          <label for="batch-exclude">Exclude note references (optional)</label>
-          <input id="batch-exclude" type="text" placeholder="Enter confirmed test note references, separated by commas">
         </div>
         <button class="primary" id="batch-run" type="submit">Run batch audit</button>
       </form>
@@ -570,8 +583,49 @@
       'Target skill': 'skill practiced',
       'Staff teaching or practice support': 'what staff did',
       'Support level': 'type or amount of support',
-      'Observed response or outcome': 'member response'
+      'Observed response or outcome': 'member response',
+      'Observable member response': 'member response',
+      'Staff support': 'what staff did',
+      'General impression': 'specific observation',
+      'Overnight rule status': 'shift time or documented activity',
+      'Member’s overnight status': 'observed sleep or overnight status',
+      'Placeholder text': 'whether this is a test record',
+      'Respite delivered': 'what respite took place',
+      'Respite summary': 'missing summary text',
+      'Skill-building service': 'what skill-building service occurred',
+      'Skill Building Activities box': 'missing activity text',
+      'General Summary box': 'missing summary text'
     };
+
+    function clarificationSummary(findings) {
+      const labels = [...new Set(findings.map(item => briefFindingLabels[item.label] ||
+        (item.label.startsWith('Peer interaction during ') ? 'peer interaction' : item.label.toLowerCase())))];
+      return 'Clarify ' + new Intl.ListFormat('en').format(labels) + '.';
+    }
+
+    function activityDisclosure(name, missing, content, showStatus = true) {
+      const disclosure = document.createElement('details');
+      disclosure.className = 'activity-result';
+      const summary = document.createElement('summary');
+      const title = document.createElement('strong');
+      title.textContent = name;
+      summary.append(title);
+      if (showStatus) {
+        const badge = document.createElement('span');
+        badge.className = 'tag ' + (missing.length ? 'review' : 'found');
+        badge.textContent = missing.length ? 'Needs review' : 'No gaps flagged';
+        summary.append(badge);
+      }
+      if (missing.length) {
+        const clarification = document.createElement('span');
+        clarification.className = 'activity-missing';
+        clarification.textContent = clarificationSummary(missing);
+        summary.append(clarification);
+      }
+      content.className = 'activity-details';
+      disclosure.append(summary, content);
+      return disclosure;
+    }
 
     function renderAudit(panel, groups) {
       const reviewItems = groups.map(group => group.findings.filter(finding => finding.status === 'review'));
@@ -592,27 +646,7 @@
       for (const [index, group] of groups.entries()) {
         const section = document.createElement('div');
         if (activitySummary) {
-          const missing = reviewItems[index];
-          const disclosure = document.createElement('details');
-          disclosure.className = 'activity-result';
-          const summary = document.createElement('summary');
-          const title = document.createElement('strong');
-          title.textContent = group.activityName || group.title;
-          const badge = document.createElement('span');
-          badge.className = 'tag ' + (missing.length ? 'review' : 'found');
-          badge.textContent = missing.length ? 'Needs review' : 'No gaps flagged';
-          summary.append(title, badge);
-          if (missing.length) {
-            const clarification = document.createElement('span');
-            clarification.className = 'activity-missing';
-            const labels = missing.map(item => briefFindingLabels[item.label] ||
-              (item.label.startsWith('Peer interaction during ') ? 'peer interaction' : item.label.toLowerCase()));
-            clarification.textContent = 'Clarify ' + new Intl.ListFormat('en').format(labels) + '.';
-            summary.append(clarification);
-          }
-          section.className = 'activity-details';
-          disclosure.append(summary, section);
-          results.append(disclosure);
+          results.append(activityDisclosure(group.activityName || group.title, reviewItems[index], section));
         } else {
           section.className = 'section';
           const title = document.createElement('h3');

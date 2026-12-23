@@ -3,7 +3,6 @@
 (() => {
   const form = document.getElementById('batch-form');
   const input = document.getElementById('batch-file');
-  const exclude = document.getElementById('batch-exclude');
   const runButton = document.getElementById('batch-run');
   const status = document.getElementById('batch-status');
   const result = document.getElementById('batch-result');
@@ -326,7 +325,7 @@
     const continuedHeading = { respite: 'Respite summary:', skills: 'Skill Building Activities:', general: 'General Summary:' };
     const createNote = () => ({
       lines: [], pages: new Set(), services: new Set(), id: '', member: '',
-      openField: '', footer: null, footerId: '', generalType: ''
+      openField: '', footer: null, generalType: ''
     });
     let note = createNote();
     function finishNote() {
@@ -347,7 +346,6 @@
     function rememberFooter(footer, page) {
       if (!footer || !note.pages.has(page)) return;
       note.footer = footer;
-      if (footer.kind === 'id') note.footerId = footer.value;
     }
 
     for (const page of pages) {
@@ -488,17 +486,12 @@
     return feedback ? { label: 'Overnight rule status', feedback, quote: sleep, suggestion } : null;
   }
 
-  function auditNotes(notes, excludedReferences) {
+  function auditNotes(notes) {
     let checked = 0;
     const exceptions = [];
     const overnightPages = new Set();
     const reviewedPages = new Set();
-    let excludedNotes = 0;
     for (const [index, note] of notes.entries()) {
-      if (excludedReferences.has(note.id) || excludedReferences.has(note.footerId)) {
-        excludedNotes += 1;
-        continue;
-      }
       const text = note.lines.join('\n');
       const sections = splitNote(text);
       const pages = [...note.pages];
@@ -515,21 +508,24 @@
         if (findings.every(finding => finding.status === 'skip')) continue;
         const flaggedGroups = groups.map(group => ({
           title: group.activity && !general ? group.title : '',
+          activityName: group.activityName,
           messages: group.findings.filter(finding => finding.status === 'review')
         })).filter(group => group.messages.length);
         const context = isRespite && flaggedGroups.length ? overnightMemoContext(sections) : null;
         if (context) flaggedGroups[0].messages.unshift(context);
         checked += 1;
         if (flaggedGroups.length) exceptions.push({
-          id: note.id, reference: note.footerId, number: index + 1, pages,
+          number: index + 1, pages,
           member: note.member || uniqueHeaderValue(sections.member),
           serviceDate: uniqueHeaderValue(sections.serviceDate),
+          shift: uniqueHeaderValue(sections.shiftTime),
+          service,
           label: general ? (note.generalType ? note.generalType + ' · ' : '') + 'General Summary'
             : isRespite ? 'S5151/S5150 Summary' : 'Skill Building Activities (H2014)', groups: flaggedGroups
         });
       }
     }
-    return { checked, exceptions, overnightPages, reviewedPages, excludedNotes };
+    return { checked, exceptions, overnightPages, reviewedPages };
   }
 
   function pageLabel(pages) {
@@ -541,23 +537,40 @@
     return values.length === 1 ? values[0] : '';
   }
 
+  const serviceDateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' });
+
+  function serviceDay(value) {
+    if (!value) return { key: '', label: 'Date of service unclear' };
+    const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
+    const us = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(value);
+    if (!iso && !us) return { key: value, label: value };
+    const [year, month, day] = (iso ? iso.slice(1) : [us[3], us[1], us[2]]).map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+      return { key: value, label: 'Check date of service · ' + value };
+    }
+    return { key: date.toISOString().slice(0, 10), label: serviceDateFormat.format(date) };
+  }
+
   function memoReport(fileName, pages, audit, coverage) {
     const unreadable = pages.filter(page => page.problem);
     const relevantCoverage = coverage.filter(issue => !issue.boundary ||
       issue.pages.some(page => !audit.overnightPages.has(page) || audit.reviewedPages.has(page)));
     const notes = new Map();
+    const days = new Map();
     for (const exception of audit.exceptions) {
       if (!notes.has(exception.number)) {
-        const locator = exception.id ? 'Note ID ' + exception.id :
-          exception.reference ? 'Note reference ' + exception.reference : 'PDF note ' + exception.number;
-        notes.set(exception.number, {
-          title: pageLabel(exception.pages) + ' · ' + locator,
-          identifiers: [
-            'Member: ' + (exception.member || 'Unclear in PDF'),
-            'Date of service: ' + (exception.serviceDate || 'Unclear in PDF')
-          ],
+        const note = {
+          title: pageLabel(exception.pages),
+          member: exception.member || 'Member unclear in PDF',
+          date: exception.serviceDate,
+          shift: exception.shift,
           services: []
-        });
+        };
+        notes.set(exception.number, note);
+        const day = serviceDay(note.date);
+        if (!days.has(day.key)) days.set(day.key, { label: day.label, notes: [] });
+        days.get(day.key).notes.push(note);
       }
       notes.get(exception.number).services.push(exception);
     }
@@ -565,10 +578,9 @@
       file: fileName.replace(/[\r\n]/g, ' '),
       summary: notes.size + (notes.size === 1 ? ' note' : ' notes') + ' to review · ' +
         audit.exceptions.length + ' flagged fields · ' + audit.checked + ' fields audited · ' + pages.length + ' PDF pages',
-      excluded: audit.excludedNotes ? 'Notes excluded by request: ' + audit.excludedNotes : '',
       empty: audit.checked ? 'No content gaps were flagged in the audited sections.' :
         audit.overnightPages.size ? 'No notes were flagged for content review. Check the coverage below.' : 'No service sections could be audited.',
-      notes: [...notes.values()],
+      days: [...days.values()],
       coverage: [
         { title: 'Unreadable pages', items: unreadable.map(page => pageLabel([page.number]) + ': ' + page.problem) },
         { title: 'Other coverage to verify', items: relevantCoverage.map(issue => pageLabel(issue.pages) + ': ' + issue.reason) }
@@ -590,17 +602,21 @@
 
   function memoText(report) {
     const lines = ['BATCH PDF AUDIT — EXCEPTIONS MEMO', '', report.file, report.summary];
-    if (report.excluded) lines.push(report.excluded);
-    if (!report.notes.length) lines.push('', report.empty);
-    for (const note of report.notes) {
-      lines.push('', '────────────────────────────────────────', note.title, ...note.identifiers);
-      for (const service of note.services) {
-        lines.push('', service.label);
-        for (const group of service.groups) {
-          if (group.title) lines.push('', group.title);
-          for (const message of group.messages) {
-            lines.push('', '  ' + message.label);
-            for (const [label, content] of findingDetails(message)) lines.push('    ' + label + ': ' + content);
+    if (!report.days.length) lines.push('', report.empty);
+    for (const day of report.days) {
+      lines.push('', '════════════════════════════════════════', day.label, '════════════════════════════════════════');
+      for (const note of day.notes) {
+        lines.push('', note.title, 'Member: ' + note.member, 'Date of service: ' + (note.date || 'Unclear in PDF'));
+        if (note.shift) lines.push('Shift: ' + note.shift);
+        for (const service of note.services) {
+          lines.push('', service.label);
+          for (const group of service.groups) {
+            if (group.title) lines.push('', group.title);
+            lines.push('  ' + clarificationSummary(group.messages));
+            for (const message of group.messages) {
+              lines.push('', '  ' + message.label);
+              for (const [label, content] of findingDetails(message)) lines.push('    ' + label + ': ' + content);
+            }
           }
         }
       }
@@ -625,27 +641,19 @@
     memoView.replaceChildren();
     addMemoText(memoView, 'p', report.file, 'memo-summary');
     addMemoText(memoView, 'p', report.summary, 'memo-summary');
-    if (report.excluded) addMemoText(memoView, 'p', report.excluded, 'memo-summary');
-    if (!report.notes.length) addMemoText(memoView, 'p', report.empty);
-    for (const note of report.notes) {
-      const card = addMemoText(memoView, 'article', '', 'memo-note');
-      addMemoText(card, 'h4', note.title);
-      addMemoText(card, 'p', note.identifiers.join(' · '), 'memo-summary');
-      for (const service of note.services) {
-        const section = addMemoText(card, 'section', '', 'memo-service');
-        addMemoText(section, 'h5', service.label);
-        for (const group of service.groups) {
-          if (group.title) addMemoText(section, 'h6', group.title);
-          for (const message of group.messages) {
-            const finding = addMemoText(section, 'div', '', 'memo-finding');
-            addMemoText(finding, 'strong', message.label);
-            for (const [label, content] of findingDetails(message)) {
-              const row = addMemoText(finding, 'p', '');
-              addMemoText(row, 'strong', label + ' ');
-              row.append(content);
-            }
-          }
-        }
+    if (!report.days.length) addMemoText(memoView, 'p', report.empty);
+    for (const day of report.days) {
+      const group = addMemoText(memoView, 'section', '', 'memo-day');
+      const dayHeader = addMemoText(group, 'div', '', 'memo-day-header');
+      addMemoText(dayHeader, 'h4', day.label);
+      addMemoText(dayHeader, 'span', day.notes.length + (day.notes.length === 1 ? ' note to review' : ' notes to review'));
+      for (const note of day.notes) {
+        const card = addMemoText(group, 'article', '', 'memo-note');
+        const noteHeader = addMemoText(card, 'div', '', 'memo-note-header');
+        addMemoText(noteHeader, 'h5', note.member);
+        addMemoText(noteHeader, 'p', note.shift ? note.title + ' · Shift ' + note.shift : note.title, 'memo-locator');
+        const services = addMemoText(card, 'div', '', 'memo-services');
+        for (const service of note.services) renderMemoService(services, service);
       }
     }
     const coverage = addMemoText(memoView, 'section', '', 'memo-coverage');
@@ -660,6 +668,24 @@
     addMemoText(coverage, 'p', reviewReminder, 'meta');
   }
 
+  function renderMemoService(parent, service) {
+    const section = addMemoText(parent, 'section', '', 'memo-service memo-service-' + service.service);
+    if (service.groups.some(group => group.title)) addMemoText(section, 'h6', service.label);
+    for (const group of service.groups) {
+      const body = document.createElement('div');
+      section.append(activityDisclosure(group.activityName || group.title || service.label, group.messages, body, false));
+      for (const message of group.messages) {
+        const finding = addMemoText(body, 'div', '', 'finding');
+        addMemoText(finding, 'strong', message.label);
+        for (const [label, content] of findingDetails(message)) {
+          const row = addMemoText(finding, 'p', '');
+          addMemoText(row, 'strong', label + ' ');
+          row.append(content);
+        }
+      }
+    }
+  }
+
   function clearResult() {
     result.hidden = true;
     memo.hidden = true;
@@ -668,20 +694,18 @@
     status.textContent = '';
   }
   input.addEventListener('change', clearResult);
-  exclude.addEventListener('input', clearResult);
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const file = input.files[0];
     if (!file || runButton.disabled) return;
-    const excludedReferences = new Set(exclude.value.split(/[\s,]+/).filter(Boolean));
-    input.disabled = exclude.disabled = runButton.disabled = true;
+    input.disabled = runButton.disabled = true;
     result.hidden = true;
     status.textContent = 'Opening PDF…';
     try {
       const pages = await readPages(file);
       const { notes, coverage } = collectNotes(pages);
-      const audit = auditNotes(notes, excludedReferences);
+      const audit = auditNotes(notes);
       const report = memoReport(file.name, pages, audit, coverage);
       memo.value = memoText(report);
       renderMemo(report);
@@ -692,7 +716,7 @@
         ? 'This PDF requires a password. Select an unlocked copy you are authorized to review.'
         : 'The PDF could not be opened. Check that it is a valid PDF and that both local auditor script files are available.';
     } finally {
-      input.disabled = exclude.disabled = runButton.disabled = false;
+      input.disabled = runButton.disabled = false;
     }
   });
 

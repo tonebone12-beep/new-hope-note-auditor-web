@@ -185,12 +185,37 @@
       return !text.replace(/(?:skill[ -]building time|start time|end time)|\b\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?\b|[\s:–—-]+/gi, '');
     }
 
+    function noteHeading(line) {
+      return headings.find(([, pattern]) => pattern.test(line));
+    }
+
+    function joinPastedLines(text) {
+      const activityHeading = /^(?:Independent Living Skills|Positive Peer Interaction|Social Skills)\s*[-–—:]/i;
+      const titledLine = /^\p{Lu}[\p{L}\p{M}\p{N} &'’/()]{0,55}\s+[-–—]\s+\S/u;
+      const listItem = /^(?:[-*•▪◦]|\d+[.)])\s+/;
+      const lines = text.split(/\r\n?|\n/).map(line => line.trim());
+      const structure = lines.map(line => {
+        const heading = noteHeading(line);
+        const reaction = [...(line + '\n').matchAll(skillReactionLabel)].find(match => match.index === 0);
+        const standalone = skillTimeRow(line) || activityHeading.test(line) || titledLine.test(line) ||
+          Boolean(heading && !line.replace(heading[1], '').replace(/^:\s*/, '').trim()) ||
+          reaction?.[0].trim() === line;
+        return { startsSection: standalone || Boolean(heading || reaction), standalone };
+      });
+      return lines.map((line, index) => {
+        if (!index) return line;
+        const keepBreak = !line || !lines[index - 1] || structure[index - 1].standalone ||
+          structure[index].startsSection || listItem.test(line);
+        return (keepBreak ? '\n' : ' ') + line;
+      }).join('');
+    }
+
     function splitNote(text) {
       const sections = new Map();
       let current = 'preamble';
       for (const line of text.split(/\r?\n/)) {
         const clean = line.trim();
-        const heading = headings.find(([, pattern]) => pattern.test(clean));
+        const heading = noteHeading(clean);
         if (current === 'skills' && heading?.[0] === 'skillTime' && !sections.get('skills')?.length) continue;
         if (heading) current = heading[0];
         const value = heading ? clean.replace(heading[1], '').replace(/^\s*:\s*|^\s+/, '') : clean;
@@ -543,6 +568,15 @@
       form.addEventListener('submit', event => {
         event.preventDefault();
         run();
+      });
+      input.addEventListener('paste', event => {
+        const text = event.clipboardData?.getData('text/plain');
+        if (!text || !/[\r\n]/.test(text)) return;
+        const joined = joinPastedLines(text);
+        if (joined === text) return;
+        event.preventDefault();
+        input.setRangeText(joined, input.selectionStart, input.selectionEnd, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
       });
       input.addEventListener('input', () => {
         if (!findings.children.length) return;

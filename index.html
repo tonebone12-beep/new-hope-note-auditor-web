@@ -187,6 +187,40 @@
     const routineResponseOnly = /^(?:the )?(?:member|youth|he|she|they)\s+(?:joined an activity|completed the task|participated)[.!]?$/i;
     const placeholderText = /^(?:\s*(?:test|placeholder|lorem ipsum|tbd)[\s.,;:!?-]*)+$/i;
     const describedSkill = /\b(?:bed[ -]making|making (?:his|her|their|the) bed|personal hygiene|morning routine|reading comprehension|reading a story|writing down .*?answers|working .{0,60}? (?:putting|organizing|assembling) information|organizing .{0,40}? (?:information|materials)|turn.taking|taking turns|social interaction|hygiene|self-care|food preparation|sorting|sequencing|requesting help|laundry|safe transitions)\b/i;
+    const memberCleanup = /\b(?:member|youth|client|he|she|they)\s+(?:(?:also|then|independently)\s+)*(?:(?:participated in|engaged in|helped (?:with|to))\s+(?:(?:independent living|household) (?:activities|tasks|chores),?\s+(?:such as|including)\s+)?)?(?:(?:take|took|taking) (?:out (?:the )?(?:trash|garbage)|(?:the )?(?:trash|garbage) out)|dispos(?:e|ed|ing) of (?:the )?(?:trash|garbage)|(?:clean(?:ed|ing)?|wip(?:e|ed|ing)|clear(?:ed|ing)?) (?:off )?(?:(?:the|a|his|her|their) )?table)\b/i;
+    // Practical Staff Reference and DSP Training Manual examples. These patterns identify the skill only.
+    const referenceSkills = [
+      // Household and facility cleaning
+      /\b(?:dish[ -]?washing|(?:rins\w*|scrubb\w*|wash\w*) (?:used |dirty |the |their )*(?:dishes|plates|utensils)|(?:returned|put away) (?:the |used )*dishes)\b/i,
+      /\b(?:(?:wip\w*|clear\w*|clean\w*) (?:down |off |the |an? |his |her |their )*(?:table|eating area|counter|surface)|post[- ]meal clean\w*)\b/i,
+      /\b(?:sweep\w*|swept|vacuum(?:ed|ing)|floor clean\w*|disinfect\w*|wip\w* (?:the )?(?:table |work )?surfaces?)\b/i,
+      /\b(?:(?:organiz\w*|tid\w*|check\w*|clean\w*)[^.!?]{0,30} (?:closet|under (?:the |their )?bed|bedroom|personal space)|(?:van|vehicle|car) clean\w*|(?:check\w*|collect\w*|pick\w*)[^.!?]{0,35} (?:under|beneath) (?:the )?seats?)\b/i,
+      /\b(?:(?:fit\w*|put\w*|tuck\w*)[^.!?]{0,28} sheets?|(?:align\w*|straighten\w*|arrang\w*|pull\w*)[^.!?]{0,25} (?:covers|blankets|bedding)|(?:locat\w*|gather\w*|pack\w*|found|collect\w*|picked up)[^.!?]{0,28} (?:belongings|personal items|own items)|belongings check)\b/i,
+      // Laundry
+      /\b(?:(?:load\w*|put|plac\w*|mov\w*|transfer\w*)[^.!?]{0,45} (?:washer|washing machine|dryer)|washer loading|laundry transfer|(?:select\w*|set|cho[os]\w*|adjust\w*)[^.!?]{0,28} (?:wash(?:er|ing)? (?:cycle|settings?|controls?)|laundry cycle))\b/i,
+      /\b(?:fold\w*[^.!?]{0,15} (?:towels|shirts|clothes|laundry)|towel folding|laundry storage|(?:stor\w*|return\w*|put away)[^.!?]{0,22} (?:folded |clean )?(?:towels|clothes|laundry))\b/i,
+      // Meal preparation and food skills
+      /\b(?:(?:follow\w*|read\w*|broke|brea\w*)[^.!?]{0,40} (?:recipe|snack directions|cooking instructions|meal preparation steps)|(?:prepar\w*|cook\w*|mak\w*|made|bak\w*|heat\w*|monitor\w*) (?:the |an? |their )*(?:snacks?|lunch|dinner|meals?|popcorn|cheese crisps|pizza bagels|food)|cheese[- ]crisp preparation|recipe steps)\b/i,
+      /\b(?:(?:set|check\w*|watch\w*|us\w*|start\w*) (?:an? |the |their )*(?:kitchen |cooking )?timer|timer use|(?:locat\w*|gather\w*|organiz\w*|measur\w*|laid out|set out)[^.!?]{0,23} (?:ingredients|cooking supplies)|ingredient gathering|(?:set up|prepar\w*)[^.!?]{0,25} (?:cooking area|food prep area)|kitchen clean[ -]?up)\b/i,
+      // Hygiene and personal care
+      /\b(?:shower(?:ing)? routine|(?:start\w*|took|tak\w*|finish\w*|complet\w*) (?:a |his |her |their |the )*(?:bedtime |evening )?shower|tooth[ -]?brush(?:ing)?|brush\w* (?:his |her |their |the )*teeth|hand[ -]?washing|wash\w* (?:his |her |their |the )*hands|(?:put away|return\w*|stor\w*)[^.!?]{0,20} (?:hygiene (?:items|supplies|products)|toiletries)|post[- ]hygiene tid\w*)\b/i,
+      // Documentation of the approved medication routine
+      /\b(?:medication (?:instructions?|directions?|routine|management|log(?:ging)?|record(?:keeping)?|verification)|(?:read\w*|locat\w*|review\w*)[^.!?]{0,22} (?:prescription label|medicine directions)|(?:verif\w*|confirm\w*|check\w*)[^.!?]{0,30} (?:prescribed dose|medication dosage)|(?:tak\w*|took|record\w*|logg\w*)[^.!?]{0,22} (?:prescribed medication|medication as prescribed|medication in (?:the |a )?(?:approved )?log))\b/i,
+      // Social skills and positive peer interaction
+      /\b(?:polite requests?|introductions?|ice[ -]?breakers?|introduc\w* (?:self|himself|herself|themselves)|greet\w* (?:a |the |their )*peers?|(?:ask\w*|request\w*)[^.!?]{0,28} (?:politely|respectfully|(?:peer|another member) for)|wait\w*[^.!?]{0,18} (?:his |her |their |a |the )?turn|took (?:a |his |her |their )turn)\b/i,
+      /\b(?:(?:invit\w*|includ\w*|offer\w*)[^.!?]{0,32} (?:peer|another member|another youth|a turn|a role)|peer inclusion|respectful (?:conversation|communication|engagement)|(?:respect\w*|set\w*|practic\w*)[^.!?]{0,20} (?:personal boundaries|boundaries|self[- ]expression)|(?:spoke|responded) respectfully)\b/i,
+      // Safety and supervised skill development
+      /\b(?:appliance safety|safe (?:use|operation) of (?:the |an? )?(?:vacuum|oven|stove|microwave)|(?:us\w*|operat\w*)[^.!?]{0,26} (?:vacuum|oven|stove|microwave) safely|(?:identif\w*|avoid\w*|recogniz\w*|check\w*)[^.!?]{0,24} (?:hot (?:surfaces?|items?|pan)|damaged cords?|electrical hazards?)|hot surface precautions|electrical (?:safety|equipment awareness)|cord safety|step[- ]by[- ]step safety|(?:follow\w*|demonstrat\w*)[^.!?]{0,25} safety (?:steps?|directions?|procedures?))\b/i,
+      // Training manual: daily planning, choosing, asking for help, and community independence
+      /\b(?:(?:check\w*|follow\w*|review\w*|us\w*)[^.!?]{0,22} (?:visual (?:list|schedule)|belongings (?:list|checklist)|daily schedule)|(?:identif\w*|point\w* out|nam\w*)[^.!?]{0,24} (?:next (?:stop|activity)|next step on the schedule)|transition preparation)\b/i,
+      /\b(?:choice[- ]making|decision[- ]making|(?:compar\w*|choos\w*|chose|select\w*)[^.!?]{0,32} (?:between|from|one of) (?:the |two |three |several )*(?:options|activities|programs|supplies|choices)|communicat\w* (?:his |her |their |a |the )*(?:choice|preference))\b/i,
+      /\b(?:problem[- ]solving|(?:ask\w*|request\w*)[^.!?]{0,16} (?:for )?(?:help (?:with|finding|locating)|clarification)|(?:locat\w*|look\w* for|found)[^.!?]{0,28} (?:missing|misplaced|remaining) (?:item|belonging|supply)s?|(?:identif\w*|practic\w*|follow\w*)[^.!?]{0,24} (?:community (?:expectations|outing plan)|safe route))\b/i,
+      // Training manual: communication, boundaries, conflict, and cooperation with peers
+      /\b(?:(?:ask\w*|request\w*) (?:a |the )?(?:peer |another member )?(?:for )?permission (?:before|to)|ask\w* (?:first |a peer )?before borrow\w*|respect\w* (?:a |the |their )*(?:peer['’]s )?(?:space|boundaries|refusal|choice)|accept\w* (?:a |the )?(?:peer['’]s|another member['’]s) (?:choice|refusal|no)|ask\w* (?:a |the )?(?:peer )?to join|wait\w*[^.!?]{0,20} (?:to speak|until (?:a |the )?peer finished))\b/i,
+      /\b(?:conflict resolution|(?:stat\w*|express\w*)[^.!?]{0,22} (?:disagreement respectfully|disagreement calmly)|(?:us\w*|start\w*|chos\w*)[^.!?]{0,24} (?:agreed |planned )?coping strateg(?:y|ies)|(?:shar\w*|negotiat\w*)[^.!?]{0,20} (?:roles|choices) with (?:a |the )?peer|(?:follow\w*|review\w*)[^.!?]{0,20} (?:group expectations|group rules))\b/i
+    ];
+    const referenceSkillPattern = new RegExp(referenceSkills.map(pattern => pattern.source).join('|'), 'i');
+    const referenceSkillContext = /\b(?:member|youth|client|he|she|they)\s+(?:(?:also|then|next|independently|successfully|appropriately|was able to)\s+)*(?!(?:watched|observed|noticed|mentioned|reported)\b)(?:[a-z]+ed|swept|took|put|set|made|found|read|chose|laid|met|fit|spoke)\b|\b(?:staff|DSP|writer|coach|mentor)\s+(?:(?:then|also)\s+)*(?:modeled|modelled|prompted|demonstrated|guided|explained|reminded|supported|facilitated|encouraged|reviewed|broke|taught|coached)\b/i;
     const documentedTeaching = /\b(?:the )?writer\s+(?:(?:then|also)\s+)?(?:assisted|guided|mode[ll]+ed|demonstrated|prompted|reminded|showed|explained|read (?:the |a )?questions? (?:out loud|aloud))\b/i;
     const practicedStep = /\b(?:member|youth|he|she|they)\s+(?:practiced .{0,85}?\bby\b|completed .{0,60}?\btasks?\b)/i;
     const outcome = /\b(?:completed|finished|partially|unfinished|left the rest|declined|refused|did not finish|did not complete|stopped|needed further|still needed|carried out)\b/i;
@@ -210,25 +244,45 @@
     const skillActivityHeading = /^(?:Independent Living Skills|Positive Peer Interaction|Social Skills|Skill\s*#?\d+)\s*(?:[-–—�:]|\t)\s*(\S.*)$/i;
     const otherActivityHeading = /^\p{Lu}[\p{L}\p{M}\p{N} &'’/()]{0,55}\s+[-–—]\s+(\S.*)$/u;
     const skillDetailHeading = /^(?:target skill|staff (?:support|intervention|teaching)|support level|prompt(?:ing)? level|practice activity)\s*[:–—-]/i;
+    const skillParagraphOpening = /^(?:the )?(?:member|youth|client|he|she|they)\s+(?:(?:also|next|then)\s+)?(?:participated in|engaged in|practiced|worked on)\s+(.+)/i;
+    const newSkillParagraph = /^(?:the )?(?:member|youth|client|he|she|they)\s+(?:(?:(?:also|next|then)\s+)?(?:participated in|engaged in)|(?:also|next|then)\s+(?:practiced|worked on))\b/i;
 
     function skillDetailLine(line) {
       return skillDetailHeading.test(line) || [...(line + '\n').matchAll(skillReactionLabel)].some(match => match.index === 0);
     }
 
-    function joinPastedLines(text) {
+    function joinPastedLines(text, inferSkillParagraphs = false) {
       const listItem = /^(?:[-*•▪◦]|\d+[.)])\s+/;
       const lines = text.split(/\r\n?|\n/).map(line => line.trim());
       const structure = lines.map(line => {
         const heading = noteHeading(line);
         const reaction = [...(line + '\n').matchAll(skillReactionLabel)].find(match => match.index === 0);
-        const standalone = skillTimeRow(line) ||
-          ((skillActivityHeading.test(line) || otherActivityHeading.test(line)) && !skillDetailLine(line)) ||
+        const activityTitle = (skillActivityHeading.test(line) || otherActivityHeading.test(line)) && !skillDetailLine(line);
+        const standalone = skillTimeRow(line) || activityTitle ||
           Boolean(heading && !line.replace(heading[1], '').replace(/^:\s*/, '').trim()) ||
           reaction?.[0].trim() === line;
-        return { startsSection: standalone || Boolean(heading || reaction) || skillDetailHeading.test(line), standalone };
+        return { startsSection: standalone || Boolean(heading || reaction) || skillDetailHeading.test(line),
+          standalone, activityTitle, heading: heading?.[0] };
       });
+      let field = 'skills';
+      let titled = false;
+      let currentActivity = '';
       return lines.map((line, index) => {
+        const section = structure[index];
+        if (section.heading) field = section.heading;
+        if (!line || section.heading || section.activityTitle) {
+          currentActivity = '';
+          titled = section.activityTitle;
+        }
+        const activity = inferSkillParagraphs && field === 'skills' && !titled
+          ? skillParagraphOpening.exec(line)?.[1].toLowerCase().split(/[.!?;,]/, 1)[0].split(/\s+/).slice(0, 5).join(' ')
+          : '';
+        // Some PDF viewers retain line wraps but remove blank lines between activities.
+        const startsActivity = activity && currentActivity && currentActivity !== activity &&
+          newSkillParagraph.test(line) && /[.!?][”"'’)]*$/.test(lines[index - 1]);
+        if (activity && (!currentActivity || startsActivity)) currentActivity = activity;
         if (!index) return line;
+        if (startsActivity) return '\n\n' + line;
         const keepBreak = !line || !lines[index - 1] || structure[index - 1].standalone ||
           structure[index].startsSection || listItem.test(line);
         return (keepBreak ? '\n' : ' ') + line;
@@ -526,7 +580,8 @@
       const promptContext = evidence(prose, /\bfollowed (?:all |the )?prompts\b/i);
       const promptedActivities = documentedActivities(promptContext);
       const knownActivity = entry?.topic ? 'For the ' + entry.topic + ' activity' : activityIntro(activities);
-      const target = entry?.heading || evidence(narrative, describedSkill) || (general
+      const target = entry?.heading || evidence(narrative, describedSkill) || evidence(narrative, memberCleanup) ||
+        evidence(narrative, referenceSkillPattern, sentence => !referenceSkillContext.test(sentence)) || (general
         ? evidence(narrative, coachingSkill)
         : evidence(narrative, /\b(?:practice|practiced|worked on|target(?:ed)?|goal|skill)\b/i, sentence => !activity.test(sentence)));
       const teaching = evidence(narrative, teachingAction) || evidence(narrative, documentedTeaching) ||
@@ -725,7 +780,7 @@
       input.addEventListener('paste', event => {
         const text = event.clipboardData?.getData('text/plain');
         if (!text || !/[\r\n]/.test(text)) return;
-        const joined = joinPastedLines(text);
+        const joined = joinPastedLines(text, id === 'skill');
         if (joined === text) return;
         event.preventDefault();
         input.setRangeText(joined, input.selectionStart, input.selectionEnd, 'end');

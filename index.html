@@ -123,9 +123,9 @@
         <h2 id="skill-title">Skill building (H2014)</h2>
         <form id="skill-form" autocomplete="off">
           <div class="field">
-            <label for="skill-note">Skill-building activities</label>
-            <textarea id="skill-note" aria-describedby="skill-help" spellcheck="false" placeholder="Paste the skill-building activities here." required></textarea>
-            <span id="skill-help" class="hint">Paste the Skill Building Activities box. The audit checks the target skill, staff support, support level, and observed outcome.</span>
+            <label for="skill-note">Skill Building Activities or General Summary</label>
+            <textarea id="skill-note" aria-describedby="skill-help" spellcheck="false" placeholder="Paste the skill-building text here." required></textarea>
+            <span id="skill-help" class="hint">Paste Skill Building Activities from a respite report or General Summary from a behavior coaching or mentoring note. The audit checks the target skill, staff support, support level, and observed outcome.</span>
           </div>
           <div class="actions">
             <button type="submit" class="primary">Audit skill building</button>
@@ -136,24 +136,6 @@
         <h3 class="results-title" id="skill-results-title" tabindex="-1">Skill-building audit results</h3>
         <p class="status" id="skill-status" role="status">Run the skill-building audit to see feedback.</p>
         <div id="skill-findings"></div>
-      </section>
-      <section class="card" aria-labelledby="coaching-title">
-        <h2 id="coaching-title">Behavior coaching &amp; mentoring</h2>
-        <form id="coaching-form" autocomplete="off">
-          <div class="field">
-            <label for="coaching-note">General Summary</label>
-            <textarea id="coaching-note" aria-describedby="coaching-help" spellcheck="false" placeholder="Paste the General Summary here." required></textarea>
-            <span id="coaching-help" class="hint">The audit checks the skill practiced, how staff taught or supported it, the level of support, and the member’s observed response.</span>
-          </div>
-          <div class="actions">
-            <button type="submit" class="primary">Audit General Summary</button>
-            <button type="button" id="coaching-sample">Try a sample</button>
-            <button type="button" id="coaching-clear" aria-label="Clear General Summary">Clear</button>
-          </div>
-        </form>
-        <h3 class="results-title" id="coaching-results-title" tabindex="-1">General Summary audit results</h3>
-        <p class="status" id="coaching-status" role="status">Run the General Summary audit to see feedback.</p>
-        <div id="coaching-findings"></div>
       </section>
     </div>
     <p class="meta">Use fictional or de-identified text for testing. The auditor runs locally. A reviewer confirms accuracy, applicability, and completeness.</p>
@@ -538,13 +520,8 @@
       },
       {
         id: 'skill',
-        audit: skillAudit,
+        audit: (sections, raw) => skillAudit(sections, raw, Object.hasOwn(sections, 'general') ? 'general' : 'skills'),
         sample: 'Staff offered practice in wiping the table. Staff demonstrated a step and gave one verbal reminder. The member wiped their place setting and left the rest of the table unfinished.'
-      },
-      {
-        id: 'coaching',
-        audit: (sections, raw) => skillAudit(sections, raw, 'general'),
-        sample: 'The member practiced turn-taking during a board game. The DSP modeled asking for a turn and gave one verbal reminder during the game. The member asked for a turn and waited for the peer to finish.'
       }
     ];
 

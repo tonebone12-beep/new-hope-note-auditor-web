@@ -57,6 +57,7 @@
     .memo-note { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 12px 0; }
     .memo-note h4, .memo-coverage h4 { margin: 0 0 5px; font-size: 16px; }
     .memo-note h5 { margin: 12px 0 4px; font-size: 14px; color: var(--accent); }
+    .memo-note h6 { margin: 12px 0 4px; font-size: 14px; }
     .memo-service + .memo-service { border-top: 1px solid var(--line); margin-top: 12px; }
     .memo-finding { margin-top: 8px; padding: 9px 11px; background: #f5f8fb; border-radius: 6px; }
     .memo-finding p, .memo-coverage p { margin: 4px 0; font-size: 14px; overflow-wrap: anywhere; }
@@ -125,7 +126,7 @@
           <div class="field">
             <label for="skill-note">Skill-building activities</label>
             <textarea id="skill-note" aria-describedby="skill-help" spellcheck="false" placeholder="Paste the skill-building activities here." required></textarea>
-            <span id="skill-help" class="hint">Paste the Skill Building Activities box. The audit checks the target skill, staff support, support level, and observed outcome.</span>
+            <span id="skill-help" class="hint">Paste the entire Skill Building Activities box. Keep activity headings or a blank line between activities so each one is checked separately.</span>
           </div>
           <div class="actions">
             <button type="submit" class="primary">Audit skill building</button>
@@ -166,7 +167,6 @@
     const teachingAction = /\b(?:staff|DSP)\s+(?:(?:then|directly|also)\s+)?(?:modeled|modelled|demonstrated|prompted|reminded|redirected|guided|showed|explained|assisted|offered (?:practice|an opportunity to practice)|gave\s+(?:\S+\s+){0,5}(?:cues?|reminders?|instructions?|guidance)|provided\s+(?:(?!(?:no|not|without|neither)\b)[^\s.!?;]+\s+){0,5}(?:prompt\w*|cues?|reminders?|instructions?|guidance|assistance))\b/i;
     const memberResponse = /\b(?:member|youth|he|she|they)\s+(?:(?:then|also|independently|initially|later)\s+)*(?:asked|ate|carried|chose|cleared|completed|declined|folded|joined|played|put|read|requested|returned|said|sat|stopped|took|used|waited|walked|washed|watched|went|wiped|refused|drew|left|finished|began|worked on|did not (?:join|complete|respond|participate)|was (?:able|unable) to)\b/i;
     const routineResponseOnly = /^(?:the )?(?:member|youth|he|she|they)\s+(?:joined an activity|completed the task|participated)[.!]?$/i;
-    const supportLevel = /\b(?:verbal|visual|gestural|physical|step[- ]by[- ]step|independent(?:ly)?|without (?:a |staff )?(?:prompt\w*|assistance|help|cue\w*)|(?:one|two|\d+) (?:prompt\w*|reminders?|cues?)|modeled|modelled|demonstrated|hand-over-hand)\b/i;
     const placeholderText = /^(?:\s*(?:test|placeholder|lorem ipsum|tbd)[\s.,;:!?-]*)+$/i;
     const describedSkill = /\b(?:bed[ -]making|making (?:his|her|their|the) bed|personal hygiene|morning routine|reading comprehension|reading a story|writing down .*?answers|working .{0,60}? (?:putting|organizing|assembling) information|organizing .{0,40}? (?:information|materials)|turn.taking|taking turns|social interaction|hygiene|self-care|food preparation|sorting|sequencing|requesting help|laundry|safe transitions)\b/i;
     const documentedTeaching = /\b(?:the )?writer\s+(?:(?:then|also)\s+)?(?:assisted|guided|mode[ll]+ed|demonstrated|prompted|reminded|showed|explained|read (?:the |a )?questions? (?:out loud|aloud))\b/i;
@@ -189,18 +189,25 @@
       return headings.find(([, pattern]) => pattern.test(line));
     }
 
+    const skillActivityHeading = /^(?:Independent Living Skills|Positive Peer Interaction|Social Skills|Skill\s*#?\d+)\s*(?:[-–—�:]|\t)\s*(\S.*)$/i;
+    const otherActivityHeading = /^\p{Lu}[\p{L}\p{M}\p{N} &'’/()]{0,55}\s+[-–—]\s+(\S.*)$/u;
+    const skillDetailHeading = /^(?:target skill|staff (?:support|intervention|teaching)|support level|prompt(?:ing)? level|practice activity)\s*[:–—-]/i;
+
+    function skillDetailLine(line) {
+      return skillDetailHeading.test(line) || [...(line + '\n').matchAll(skillReactionLabel)].some(match => match.index === 0);
+    }
+
     function joinPastedLines(text) {
-      const activityHeading = /^(?:Independent Living Skills|Positive Peer Interaction|Social Skills)\s*[-–—:]/i;
-      const titledLine = /^\p{Lu}[\p{L}\p{M}\p{N} &'’/()]{0,55}\s+[-–—]\s+\S/u;
       const listItem = /^(?:[-*•▪◦]|\d+[.)])\s+/;
       const lines = text.split(/\r\n?|\n/).map(line => line.trim());
       const structure = lines.map(line => {
         const heading = noteHeading(line);
         const reaction = [...(line + '\n').matchAll(skillReactionLabel)].find(match => match.index === 0);
-        const standalone = skillTimeRow(line) || activityHeading.test(line) || titledLine.test(line) ||
+        const standalone = skillTimeRow(line) ||
+          ((skillActivityHeading.test(line) || otherActivityHeading.test(line)) && !skillDetailLine(line)) ||
           Boolean(heading && !line.replace(heading[1], '').replace(/^:\s*/, '').trim()) ||
           reaction?.[0].trim() === line;
-        return { startsSection: standalone || Boolean(heading || reaction), standalone };
+        return { startsSection: standalone || Boolean(heading || reaction) || skillDetailHeading.test(line), standalone };
       });
       return lines.map((line, index) => {
         if (!index) return line;
@@ -221,6 +228,7 @@
         const value = heading ? clean.replace(heading[1], '').replace(/^\s*:\s*|^\s+/, '') : clean;
         if (!sections.has(current)) sections.set(current, []);
         if (value && !(current === 'skills' && skillTimeRow(value))) sections.get(current).push(value);
+        else if (!clean && current === 'skills' && sections.get(current).at(-1)) sections.get(current).push('');
       }
       return Object.fromEntries([...sections].map(([name, lines]) => [name, lines.join('\n')]));
     }
@@ -385,13 +393,44 @@
 
     const coachingSkill = /\b(?:coping skills? of|skill of|(?:importance of|practice|teach\w* .{0,35}? (?:to|how)) shar(?:e|ing)|sharing is important|self[- ]regulat\w*|star breathing|deep breathing|breathing techniques?|positive memor(?:y|ies)|problem.solving|communication skills|conflict resolution)\b/i;
     const coachingTeaching = /\b(?:DSP|staff|coach|mentor|I)\s+(?:(?:then|also|did)\s+)*(?:coached|taught|modeled|modelled|demonstrated|prompted|guided|reminded|explained|showed|role.played with|practiced .{1,65} with|suggested (?:a )?(?:brain )?break|used (?:a )?memory exercise)\b|\b(?:DSP|staff|coach|mentor) and (?:the )?(?:member|youth|client) (?:also )?(?:practiced|worked on)\b|\b(?:member|youth|client) and (?:the )?(?:DSP|staff|coach|mentor) (?:also )?(?:practiced|worked on)\b/i;
-    const coachingSupport = /\b(?:independent(?:ly)?|(?:verbal|visual|gestural|physical) (?:prompts?|cues?|reminders?|instructions?|assistance|guidance)|step[- ]by[- ]step|without (?:a |staff )?(?:prompt\w*|assistance|help|cue\w*)|(?:one|two|\d+) (?:prompt\w*|reminders?|cues?)|hand-over-hand)\b|\b(?:DSP|staff|coach|mentor|I)\s+(?:(?:then|also|did)\s+)*(?:modeled|modelled|demonstrated|showed|reminded (?:him|her|them|(?:the )?(?:member|youth|client)) to|explained (?:how|why|what|when))\b/i;
+    const coachingSupport = /\b(?:independently|independent (?:completion|performance|practice)|(?:verbal|visual|gestural|physical) (?:prompts?|cues?|reminders?|instructions?|assistance|guidance)|step[- ]by[- ]step|without (?:a |staff )?(?:prompt\w*|assistance|help|cue\w*)|(?:one|two|\d+) (?:prompt\w*|reminders?|cues?)|hand-over-hand)\b|\b(?:DSP|staff|coach|mentor|I)\s+(?:(?:then|also|did)\s+)*(?:modeled|modelled|demonstrated|showed|reminded (?:him|her|them|(?:the )?(?:member|youth|client)) to|explained (?:how|why|what|when))\b/i;
 
     function coachingResponse(text, memberLabel = '') {
       const firstName = memberLabel.split(/\s/, 1)[0]?.replace(/[^\p{L}'’-]/gu, '');
       const subject = firstName ? 'member|youth|client|he|she|they|' + firstName : 'member|youth|client|he|she|they';
       const action = 'snatched|grabbed|took|shared|replied|used|self[- ]regulated|rejoined|resumed|calmed down|de-?escalated|became upset|got upset|did (?:no|not) want to|was able to';
       return evidence(text, new RegExp('\\b(?:' + subject + ')\\s+(?:(?:then|also|successfully)\\s+)*(?:' + action + ')\\b', 'i'));
+    }
+
+    function skillEntries(text) {
+      const entries = [];
+      let heading = '';
+      let topic = '';
+      let lines = [];
+      let separated = false;
+      for (const line of text.split(/\r?\n/).map(line => line.trim())) {
+        if (!line) {
+          separated = Boolean(lines.length);
+          continue;
+        }
+        const detail = skillDetailLine(line);
+        const title = !detail && (skillActivityHeading.exec(line) || otherActivityHeading.exec(line));
+        if ((title || (separated && !detail)) && (heading || lines.length)) {
+          entries.push({ heading, topic, text: lines.join('\n') });
+          lines = [];
+          heading = '';
+          topic = '';
+        }
+        if (title) {
+          heading = line;
+          topic = title[1].trim();
+        } else {
+          lines.push(line);
+        }
+        separated = false;
+      }
+      if (heading || lines.length) entries.push({ heading, topic, text: lines.join('\n') });
+      return entries;
     }
 
     function skillAudit(sections, raw, field = 'skills') {
@@ -427,6 +466,12 @@
         ] }];
       }
 
+      if (general) return [auditSkillEntry(skillText, sections, true)];
+      const entries = skillEntries(skillText);
+      return entries.map((entry, index) => auditSkillEntry(entry.text, sections, false, entry, entries.length > 1 ? index + 1 : 0));
+    }
+
+    function auditSkillEntry(skillText, sections, general, entry, number = 0) {
       const narrative = general ? skillText.replace(/\s*\n\s*/g, ' ')
         .split(/(?<=[.!?])\s+/)
         .filter(sentence => !/\b(?:guardian|parents?|caregiver|mom and dad)\s+(?:reported|informed|said|told|stated|shared|mentioned|tell)\b|\b(?:per|according to) (?:the )?(?:guardian|parent|caregiver)\b/i.test(sentence))
@@ -443,7 +488,7 @@
       if (general && /\bbreathing techniques?\b/i.test(prose)) activities.push('breathing practice');
       const promptContext = evidence(prose, /\bfollowed (?:all |the )?prompts\b/i);
       const promptedActivities = documentedActivities(promptContext);
-      const knownActivity = general && activities.length
+      const knownActivity = entry?.topic ? 'For “' + entry.topic + '”' : general && activities.length
         ? 'During ' + new Intl.ListFormat('en', { type: 'disjunction' }).format(activities)
         : activityIntro(activities);
       const teachingSuggestion = promptedActivities.length
@@ -453,7 +498,7 @@
         ? activityIntro(promptedActivities) + ', the member followed prompts. Specify [type of prompt or assistance] and [amount of support, if recorded].'
         : '“' + knownActivity + ', the member [step completed] with [type or amount of support].” Add which steps were done independently if observed.';
 
-      const target = evidence(narrative, describedSkill) || (general
+      const target = entry?.heading || evidence(narrative, describedSkill) || (general
         ? evidence(narrative, coachingSkill)
         : evidence(narrative, /\b(?:practice|practiced|worked on|target(?:ed)?|goal|skill)\b/i, sentence => !activity.test(sentence)));
       const teaching = evidence(narrative, teachingAction) || evidence(narrative, documentedTeaching) ||
@@ -467,37 +512,37 @@
         criterion('Staff teaching or practice support', teaching,
           'Identify the specific instruction, cue, demonstration, or assistance staff used and which step it supported.',
           teachingSuggestion),
-        criterion('Support level', evidence(narrative, general ? coachingSupport : supportLevel) ||
-          (general && evidence(narrative, noAdditionalSupport)),
+        criterion('Support level', evidence(narrative, coachingSupport) ||
+          (!general && evidence(narrative, /\b(?:minimal|moderate|maximal|full|partial|occasional|frequent) (?:staff )?(?:assistance|support|prompting)\b/i)) ||
+          evidence(narrative, noAdditionalSupport),
           'Specify the type of prompting or assistance and, if applicable, which steps the member completed independently.',
           levelSuggestion),
         criterion('Observed response or outcome', response,
           'Identify what the member did, completed, left unfinished, or declined.',
           '“' + knownActivity + ', the member [observable action, words, or response to staff support].” Include what the member completed or declined if observed.')
       ];
-      const titledActivities = skillText.split(/(?=^(?:Independent Living Skills|Positive Peer Interaction|Social Skills)\s*[-–—:]\s*)/im);
-      for (const entry of titledActivities) {
-        const heading = /^(?:Positive Peer Interaction|Social Skills)\s*[-–—:]\s*(.+)/i.exec(entry);
-        if (!heading || !/\b(?:television|TV|movie|video|recreational activity)\b/i.test(entry)) continue;
+      if (/^(?:Positive Peer Interaction|Social Skills)\b/i.test(entry?.heading ?? '') &&
+          /\b(?:television|TV|movie|video|recreational activity)\b/i.test(skillText)) {
         const peerAction = /\b(?:asked|answered|greeted|invited|offered|shared (?:a|an|the) (?:turn|item|materials?)|took turns|waited for .*? turn|responded to (?:a|the) peer|spoke with|said to|discuss(?:ed|ing) shared interests|engag(?:ed|ing) in conversation)\b/i;
-        const teaching = evidence(entry, teachingAction) || evidence(entry, documentedTeaching);
-        if (!teaching && !evidence(entry, peerAction)) {
-          const peerActivities = documentedActivities(entry);
+        if (!teaching && !evidence(skillText, peerAction)) {
+          const peerActivities = documentedActivities(skillText);
           const peerContext = peerActivities.length ? activityIntro(peerActivities) : 'During the shared activity described in the note';
-          findings.push(criterion('Peer interaction during ' + heading[1].trim(), '',
+          findings.push(criterion('Peer interaction during ' + entry.topic, '',
             'If targeted social skill practice occurred, identify what staff taught or prompted and what the member actually said or did with peers.',
             '“' + peerContext + ', staff [specific social skill modeled or prompted, if observed]. The member [observable interaction with a peer] with [support level, if needed].” If staff only supervised, ask the reviewer to verify how the activity was classified.'));
         }
       }
-      return [{ title: 'Skill practice details', findings }];
+      const title = entry?.heading || (number ? 'Activity ' + number : 'Skill practice details');
+      return { title, activity: Boolean(entry?.heading || number), findings };
     }
 
     function renderAudit(panel, groups) {
       const findings = groups.flatMap(group => group.findings);
       const needsReview = findings.filter(finding => finding.status === 'review').length;
-      $(panel + '-status').textContent = needsReview
+      const result = needsReview
         ? needsReview + (needsReview === 1 ? ' item needs a closer look.' : ' items need a closer look.')
         : 'The text checks flagged no gaps in the supplied content.';
+      $(panel + '-status').textContent = groups.length > 1 ? groups.length + ' activities checked. ' + result : result;
       const results = $(panel + '-findings');
       results.replaceChildren();
       const badges = { found: 'Evidence found', review: 'Needs review', skip: 'Inapplicable as recorded' };

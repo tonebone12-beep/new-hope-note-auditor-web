@@ -50,7 +50,7 @@
         const gap = fragment.x - before.x - before.width;
         return (gap > Math.max(12, fragment.size * 1.2) ? '\t' : ' ') + fragment.text;
       }).join('');
-      return { y: row.y, x: row.fragments[0].x, text };
+      return { y: row.y, x: row.fragments[0].x, size: row.fragments[0].size, text };
     });
   }
 
@@ -220,7 +220,14 @@
         labelRow.text = label.text.replace(/:$/, '') + ': ' + narrativeRows.map(row => row.text).join(' ');
         fields.push(labelRow);
       } else {
-        fields.push(labelRow, ...narrativeRows);
+        fields.push(labelRow);
+        for (const [index, row] of narrativeRows.entries()) {
+          const previous = narrativeRows[index - 1];
+          if (skill && previous && previous.y - row.y > 1.65 * Math.max(previous.size, row.size)) {
+            fields.push({ y: (previous.y + row.y) / 2, x: row.x, text: '' });
+          }
+          fields.push(row);
+        }
       }
       fields.push({ y: right.bottom + 0.1, x: label.x, text: 'End audited field:' });
     }
@@ -502,16 +509,19 @@
         const groups = isRespite ? respiteAudit(sections, text) : skillAudit(sections, general ? '' : text, service);
         const findings = groups.flatMap(group => group.findings);
         if (findings.every(finding => finding.status === 'skip')) continue;
-        const messages = findings.filter(finding => finding.status === 'review');
-        const context = isRespite && messages.length ? overnightMemoContext(sections) : null;
-        if (context) messages.unshift(context);
+        const flaggedGroups = groups.map(group => ({
+          title: group.activity && !general ? group.title : '',
+          messages: group.findings.filter(finding => finding.status === 'review')
+        })).filter(group => group.messages.length);
+        const context = isRespite && flaggedGroups.length ? overnightMemoContext(sections) : null;
+        if (context) flaggedGroups[0].messages.unshift(context);
         checked += 1;
-        if (messages.length) exceptions.push({
+        if (flaggedGroups.length) exceptions.push({
           id: note.id, reference: note.footerId, number: index + 1, pages,
           member: note.member || uniqueHeaderValue(sections.member),
           serviceDate: uniqueHeaderValue(sections.serviceDate),
           label: general ? (note.generalType ? note.generalType + ' · ' : '') + 'General Summary'
-            : isRespite ? 'S5151/S5150 Summary' : 'Skill Building Activities (H2014)', messages
+            : isRespite ? 'S5151/S5150 Summary' : 'Skill Building Activities (H2014)', groups: flaggedGroups
         });
       }
     }
@@ -582,9 +592,12 @@
       lines.push('', '────────────────────────────────────────', note.title, ...note.identifiers);
       for (const service of note.services) {
         lines.push('', service.label);
-        for (const message of service.messages) {
-          lines.push('', '  ' + message.label);
-          for (const [label, content] of findingDetails(message)) lines.push('    ' + label + ': ' + content);
+        for (const group of service.groups) {
+          if (group.title) lines.push('', group.title);
+          for (const message of group.messages) {
+            lines.push('', '  ' + message.label);
+            for (const [label, content] of findingDetails(message)) lines.push('    ' + label + ': ' + content);
+          }
         }
       }
     }
@@ -617,13 +630,16 @@
       for (const service of note.services) {
         const section = addMemoText(card, 'section', '', 'memo-service');
         addMemoText(section, 'h5', service.label);
-        for (const message of service.messages) {
-          const finding = addMemoText(section, 'div', '', 'memo-finding');
-          addMemoText(finding, 'strong', message.label);
-          for (const [label, content] of findingDetails(message)) {
-            const row = addMemoText(finding, 'p', '');
-            addMemoText(row, 'strong', label + ' ');
-            row.append(content);
+        for (const group of service.groups) {
+          if (group.title) addMemoText(section, 'h6', group.title);
+          for (const message of group.messages) {
+            const finding = addMemoText(section, 'div', '', 'memo-finding');
+            addMemoText(finding, 'strong', message.label);
+            for (const [label, content] of findingDetails(message)) {
+              const row = addMemoText(finding, 'p', '');
+              addMemoText(row, 'strong', label + ' ');
+              row.append(content);
+            }
           }
         }
       }

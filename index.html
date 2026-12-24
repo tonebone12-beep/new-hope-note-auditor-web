@@ -433,29 +433,37 @@
 
     function renderAudit(panel, groups) {
       const reviewItems = groups.map(group => group.findings.filter(finding => finding.status === 'review'));
-      const activitySummary = groups.some(group => group.activity);
+      const narrative = groups.filter(group => !group.supervisor);
+      const activitySummary = narrative.some(group => group.activity);
       if (activitySummary) {
-        const flagged = reviewItems.filter(items => items.length).length;
-        const checked = groups.length + (groups.length === 1 ? ' activity checked' : ' activities checked');
+        const flagged = narrative.filter(group => group.findings.some(finding => finding.status === 'review')).length;
+        const checked = narrative.length + (narrative.length === 1 ? ' activity checked' : ' activities checked');
         $(panel + '-status').textContent = checked + ' · ' + flagged + (flagged === 1 ? ' needs review' : ' need review');
       } else {
-        const count = reviewItems.flat().length;
+        const count = narrative.flatMap(group => group.findings).filter(finding => finding.status === 'review').length;
         $(panel + '-status').textContent = count
           ? count + (count === 1 ? ' item needs a closer look.' : ' items need a closer look.')
           : 'The text checks flagged no gaps in the supplied content.';
       }
       const results = $(panel + '-findings');
       results.replaceChildren();
+      let supervisorResults;
       for (const [index, group] of groups.entries()) {
         const section = document.createElement('div');
-        if (activitySummary) {
+        if (group.supervisor && !supervisorResults) {
+          supervisorResults = document.createElement('section');
+          const title = document.createElement('h3');
+          title.textContent = 'Supervisor review';
+          supervisorResults.append(title);
+        }
+        if (activitySummary && !group.supervisor) {
           results.append(activityDisclosure(group.activityName || group.title, reviewItems[index], section));
         } else {
           section.className = 'section';
-          const title = document.createElement('h3');
+          const title = document.createElement(group.supervisor ? 'h4' : 'h3');
           title.textContent = group.title;
           section.append(title);
-          results.append(section);
+          (group.supervisor ? supervisorResults : results).append(section);
         }
         for (const finding of group.findings) {
           const item = document.createElement('div');
@@ -483,13 +491,14 @@
           if (finding.suggestion) {
             const example = document.createElement('p');
             const label = document.createElement('strong');
-            label.textContent = 'Question ';
+            label.textContent = group.supervisor ? 'Question for supervisor ' : 'Question ';
             example.append(label, finding.suggestion);
             item.append(example);
           }
           section.append(item);
         }
       }
+      if (supervisorResults) results.append(supervisorResults);
       $(panel + '-results-title').focus();
     }
 

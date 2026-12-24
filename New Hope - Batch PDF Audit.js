@@ -580,18 +580,23 @@
 
   function memoReport(fileName, pages, audit, coverage) {
     const unreadable = pages.filter(page => page.problem);
-    const exceptions = groupMemoNotes(audit.exceptions);
-    const questions = audit.exceptions.reduce((count, record) => count + record.groups.reduce((total, group) =>
+    const supervisor = entry => entry.service === 'administrative' || entry.service === 'integrity';
+    const narrativeIssues = audit.exceptions.filter(entry => !supervisor(entry));
+    const supervisorIssues = groupMemoNotes(audit.exceptions.filter(supervisor));
+    const exceptions = groupMemoNotes(narrativeIssues);
+    const questions = narrativeIssues.reduce((count, record) => count + record.groups.reduce((total, group) =>
       total + group.messages.filter(message => message.status === 'review' && message.suggestion).length, 0), 0);
     return {
       file: fileName.replace(/[\r\n]/g, ' '),
       summary: exceptions.count + (exceptions.count === 1 ? ' note' : ' notes') + ' to review · ' +
         questions + (questions === 1 ? ' clarification question · ' : ' clarification questions · ') +
-        audit.checked + ' service sections checked · ' + pages.length + ' PDF pages',
+        audit.checked + ' service sections checked · ' + pages.length + ' PDF pages' +
+        (supervisorIssues.count ? ' · Supervisor review on ' + supervisorIssues.count + (supervisorIssues.count === 1 ? ' note' : ' notes') : ''),
       empty: audit.checked ? 'No content gaps were flagged in the audited sections.' :
         'No service sections could be audited.',
       days: exceptions.days,
-      allDays: groupMemoNotes(audit.records).days,
+      allDays: groupMemoNotes(audit.records.filter(entry => !supervisor(entry))).days,
+      supervisorDays: supervisorIssues.days,
       coverage: [
         { title: 'Unreadable pages', items: unreadable.map(page => pageLabel([page.number]) + ': ' + page.problem) },
         { title: 'Other coverage to verify', items: coverage.map(issue => pageLabel(issue.pages) + ': ' + issue.reason) }
@@ -599,14 +604,14 @@
     };
   }
 
-  function findingDetails(message) {
+  function findingDetails(message, supervisor = false) {
     const items = [];
     if (message.feedback) items.push([message.status === 'review' ? 'Why clarification is needed' : 'Note', message.feedback]);
     if (message.quote) {
       const quote = message.quote.replace(/\s+/g, ' ');
       items.push(['Evidence', '“' + quote.slice(0, 300) + (quote.length > 300 ? '…' : '') + '”']);
     }
-    if (message.suggestion) items.push(['Question for staff', message.suggestion]);
+    if (message.suggestion) items.push([supervisor ? 'Question for supervisor' : 'Question for staff', message.suggestion]);
     return items;
   }
 
@@ -615,24 +620,31 @@
   function memoText(report) {
     const lines = ['BATCH PDF AUDIT — EXCEPTIONS MEMO', '', report.file, report.summary];
     if (!report.days.length) lines.push('', report.empty);
-    for (const day of report.allDays) {
-      lines.push('', '════════════════════════════════════════', day.label, '════════════════════════════════════════');
-      for (const note of day.notes) {
-        lines.push('', note.title, 'Member: ' + note.member, 'Date of service: ' + (note.date || 'Unclear in PDF'));
-        if (note.shift) lines.push('Shift: ' + note.shift);
-        for (const service of note.services) {
-          lines.push('', service.label);
-          for (const group of service.groups) {
-            if (group.title) lines.push('', group.title);
-            const missing = group.messages.filter(message => message.status === 'review');
-            if (missing.length) lines.push('  ' + clarificationSummary(missing));
-            for (const message of group.messages) {
-              lines.push('', '  ' + message.label + ' · ' + frameworkStatusLabels[message.status]);
-              for (const [label, content] of findingDetails(message)) lines.push('    ' + label + ': ' + content);
+    const addDays = (days, supervisor = false) => {
+      for (const day of days) {
+        lines.push('', '════════════════════════════════════════', day.label, '════════════════════════════════════════');
+        for (const note of day.notes) {
+          lines.push('', note.title, 'Member: ' + note.member, 'Date of service: ' + (note.date || 'Unclear in PDF'));
+          if (note.shift) lines.push('Shift: ' + note.shift);
+          for (const service of note.services) {
+            lines.push('', service.label);
+            for (const group of service.groups) {
+              if (group.title) lines.push('', group.title);
+              const missing = group.messages.filter(message => message.status === 'review');
+              if (missing.length) lines.push('  ' + clarificationSummary(missing));
+              for (const message of group.messages) {
+                lines.push('', '  ' + message.label + ' · ' + frameworkStatusLabels[message.status]);
+                for (const [label, content] of findingDetails(message, supervisor)) lines.push('    ' + label + ': ' + content);
+              }
             }
           }
         }
       }
+    };
+    addDays(report.allDays);
+    if (report.supervisorDays.length) {
+      lines.push('', 'SUPERVISOR REVIEW');
+      addDays(report.supervisorDays, true);
     }
     lines.push('', 'PAGE COVERAGE');
     for (const group of report.coverage) {
@@ -660,6 +672,11 @@
       const all = addMemoText(memoView, 'details', '', 'activity-result');
       addMemoText(all, 'summary', 'All audited results');
       renderMemoDays(addMemoText(all, 'div', '', 'activity-details'), report.allDays, true);
+    }
+    if (report.supervisorDays.length) {
+      const supervisor = addMemoText(memoView, 'section', '', 'memo-coverage');
+      addMemoText(supervisor, 'h4', 'Supervisor review');
+      renderMemoDays(supervisor, report.supervisorDays);
     }
     const coverage = addMemoText(memoView, 'section', '', 'memo-coverage');
     addMemoText(coverage, 'h4', 'Page coverage');
@@ -692,6 +709,7 @@
 
   function renderMemoService(parent, service) {
     const section = addMemoText(parent, 'section', '', 'memo-service memo-service-' + service.service);
+    const supervisor = service.service === 'integrity' || service.service === 'administrative';
     if (service.groups.some(group => group.title)) addMemoText(section, 'h6', service.label);
     for (const group of service.groups) {
       const body = document.createElement('div');
@@ -702,7 +720,7 @@
         const head = addMemoText(finding, 'div', '', 'finding-head');
         addMemoText(head, 'strong', message.label);
         addMemoText(head, 'span', frameworkStatusLabels[message.status], 'tag ' + message.status);
-        for (const [label, content] of findingDetails(message)) {
+        for (const [label, content] of findingDetails(message, supervisor)) {
           const row = addMemoText(finding, 'p', '');
           addMemoText(row, 'strong', label + ' ');
           row.append(content);

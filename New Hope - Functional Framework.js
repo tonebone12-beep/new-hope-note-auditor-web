@@ -56,9 +56,9 @@ const frameworkPastAction = /\b(?:member|youth|client|he|she|they)\s+(?:(?:also|
 const frameworkResult = /\b(?:completed|finished|partially|attempted|tried|declined|refused|stopped|left (?:the rest|[^.!?;]{0,30} unfinished)|did not (?:finish|complete|participate|join)|could not|was unable to|needed help|returned to)\b/i;
 const frameworkDiscreteStep = /\b(?:answered|gathered|found|located|handed|placed|put|packed|picked up|took out|took a turn|waited|shared|invited|selected|chose|checked|washed|rinsed|scrubbed|dried|brushed|folded|loaded|unloaded|swept|vacuumed|cleaned|wiped|cleared|disposed of|measured|mixed|poured|stirred|wrote|set|recalled)\b/i;
 const frameworkStacked = /\b(?:member|youth|client|he|she|they)\s+(?:(?:also|then|independently)\s+)*stacked\s+(?:\d+|one|two|three|four|five|the cups|cups)\b/i;
-const frameworkUnlinkedLeisure = /\b(?:played\s+(?:with\s+)?(?:cards|Legos?|peers|(?:a |the )?(?:board |video )?game)|watched\s+(?:a |the )?(?:movie|show|television|TV))\b/i;
+const frameworkUnlinkedLeisure = /\b(?:played\s+(?:with\s+)?(?:cards|Legos?|peers|on (?:the |a )?playground|soccer|basketball|(?:a |the )?(?:board |video )?game)|watched\s+(?:a |the )?(?:movie|show|television|TV))\b/i;
 const frameworkTeaching = /\b(?:DSPs?|staff|writer|coach|mentor|I)\s+(?:(?:then|also|directly|first|physically)\s+)*(?:read (?:[^.!?;]{0,32}\s)?(?:questions?|directions?|instructions?|steps?)\s+(?:out loud|aloud)|pointed (?:to|at|out)|broke (?:[^.!?;]{0,40}) into steps|asked (?:the )?(?:member|youth|client|them|him|her)\s+(?:to|how|what|which|where|when)|showed (?:the )?(?:member|youth|client|them|him|her)\b|practiced [^.!?;]{1,35} with (?:the )?(?:member|youth|client)|set up (?:a |the )?(?:checklist|visual schedule)|placed (?:[^.!?;]{0,28}) within reach|held (?:[^.!?;]{0,28}) steady|handed (?:the )?(?:member|youth|client) (?:a |the )?(?:checklist|visual|picture card)|role[- ]played|coached|taught)\b/i;
-const frameworkRespiteSupport = /\b(?:DSPs?|staff|writer|coach|I)\s+(?:(?:then|also|regularly|periodically)\s+)*(?:checked|kept (?:an eye on|watch)|stayed with|remained with|sat with|stood nearby|watched|escorted|accompanied|transported|drove|picked (?:up|the member up)|dropped (?:off|the member off)|secured|fastened|helped|assisted|monitored|supervised|(?:completed|conducted|performed|made|provided)\s+(?:(?:regular|hourly|safety|overnight|sleep|bed)\s+)*checks)\b|\b(?:safety|overnight|sleep|bed) checks (?:were )?(?:completed|performed|made|conducted)\b/i;
+const frameworkRespiteSupport = /\b(?:DSPs?|staff|writer|coach|I)\s+(?:(?:then|also|regularly|periodically)\s+)*(?:checked (?:in on |on |that |whether |for |(?:the )?(?:member|client|youth|seat ?belt|room|doors?))|kept (?:an eye on|watch)|stayed with|remained with|sat with|stood nearby|watched (?:over|(?:the )?(?:member|client|youth)|them|him|her)|escorted|accompanied|transported|drove|picked (?:up|the member up)|dropped (?:off|the member off)|secured|fastened|helped|assisted|monitored|supervised|(?:completed|conducted|performed|made|provided)\s+(?:(?:regular|hourly|safety|overnight|sleep|bed)\s+)*checks)\b|\b(?:safety|overnight|sleep|bed) checks (?:were )?(?:completed|performed|made|conducted)\b/i;
 const frameworkIndependent = /\b(?:member|youth|client|he|she|they)\b[^.!?;]{0,65}\b(?:independently|without (?:staff )?(?:assistance|help|prompts?|cues?))\b/i;
 const frameworkSupportMethod = /\b(?:verbal|visual|written|gestural|physical|hands[- ]on|partial|full|minimal|moderate|maximal)\s+(?:prompts?|cues?|reminders?|instructions?|assistance|guidance|support|help)|\b(?:one|two|three|four|\d+)\s+(?:prompts?|reminders?|cues?)\b|\b(?:hand[- ]over[- ]hand|with (?:a |the )?(?:visual checklist|picture card|written steps)|pointed (?:to|at)|read\b[^.!?;]{0,55}\b(?:aloud|out loud))\b/i;
 const frameworkPractical = /\b(?:DSPs?|staff|writer|coach|mentor|I)\s+(?:(?:then|also|first|safely)\s+)*(?:(?:provided|supplied|gathered|set out|put out|brought|handed|gave|laid out|placed|measured|opened|held|supported|prepared|completed)\b[^.!?;]{0,45}\b(?:ingredients|materials|supplies|equipment|tools|soap|towels|cups|plates|utensils|seam|(?:first|last|remaining) (?:step|part))|(?:handled|operated|turned on|turned off|opened|removed|took|put|lifted|moved)\b[^.!?;]{0,55}\b(?:oven|stove|microwave|hot (?:tray|pan|pot|equipment)|baking tray)|(?:took over|finished|completed|did)\s+(?:the |a )?(?:remaining |first |last |rest of the )?(?:part|step|rinsing|drying|wiping|washing))\b/i;
@@ -68,6 +68,19 @@ const frameworkHistoryLead = /\b(?:used to|had previously|prior (?:session|shift
 const frameworkHouseholdStep = /^(?:washing dishes|cleaning the table|taking out trash)$/;
 const frameworkRoutineTransition = /\b(?:different|new|next|second|another|separate) (?:activity|skill|task)\b|\b(?:later|afterward|subsequently)\b[^.!?;]{0,22}\b(?:DSP|staff)\b/i;
 const frameworkCopingStep = /^(?:five-senses coping technique|coping with a positive memory|breathing to regulate emotions|self-regulation)$/;
+const frameworkPassiveHelp = /\b(?:prompted|guided|reminded|shown|instructed)\s+by\s+(?:the )?(?:DSP|staff|writer|coach|mentor)\b|(?<!\b(?:no|without)\s+)\b(?:direction|instruction|guidance|prompts?|reminders?)\s+from\s+(?:the )?(?:DSP|staff|writer|coach|mentor)\b/i;
+const frameworkHandsOnHelp = /\b(?:DSPs?|staff|writer|coach|mentor|I)\s+(?:and\s+(?:the )?(?:member|youth|client)\s+)?(?:(?:then|also|first)\s+)*(?:held\s+\S+|(?:rinsed|washed|dried|wiped|chopped|cut|folded)\s+\S+)|\b(?:ingredients|materials|supplies|equipment|tools|soap|towels|cups|plates|utensils)\s+(?:were |was )?(?:provided|supplied|set out|handed out)\s+by (?:the )?(?:DSP|staff|writer|coach|mentor)\b/i;
+const frameworkSpokenCue = /\b(?:DSP|staff|writer|coach|mentor|I)\s+(?:(?:then|also)\s+)*(?:asked|told|reminded)\s+(?:the )?(?:member|youth|client|them|him|her)\s+to\s+\S+/i;
+
+function frameworkActionText(text) {
+  // Interpret common narrative typos without altering the evidence shown to staff.
+  const spelling = { cleand: 'cleaned', washhed: 'washed', whiped: 'wiped', promted: 'prompted', promps: 'prompts',
+    demostrated: 'demonstrated', demonstated: 'demonstrated', assited: 'assisted' };
+  return text.replace(/\b(?:cleand|washhed|whiped|promted|promps|demostrated|demonstated|assited)\b/gi,
+    word => spelling[word.toLowerCase()])
+    .replace(/\b((?:member|youth|client|he|she|they)\s+(?:then\s+)?)(wash|wipe|fold)(?=\s+(?:the|a|an|his|her|their|one|two)\b)/gi,
+      (_match, subject, action) => subject + action.toLowerCase().replace(/e?$/, 'ed'));
+}
 
 function frameworkSentences(text = '') {
   const blocks = text.split(/\r?\n(?=\s*(?:DSP (?:intervention|support)|staff (?:intervention|support|teaching)|(?:observed )?(?:member )?(?:response|reaction|outcome)|(?:session )?outcome|support level)\s*[:–—-])/i);
@@ -115,7 +128,8 @@ function frameworkTeachingEvidence(text) {
   if (generic.test(action.trim())) return '';
   const namedStaffAction = frameworkStaff.test(action) &&
     (frameworkTeaching.test(action) || teachingAction.test(action) || documentedTeaching.test(action) ||
-      conjoinedModeling.test(action) || passiveTeaching.test(action));
+      conjoinedModeling.test(action) || passiveTeaching.test(action) || frameworkPassiveHelp.test(action) || frameworkSpokenCue.test(action) ||
+      /\b(?:DSP|staff|writer|coach|mentor)\s+(?:then\s+)?(?:assisted|helped)\s+(?:(?:the )?(?:member|youth|client)\s+)?(?:with|to|by)\s+\S+/i.test(action));
   if (namedStaffAction && !/\b(?:did not|never)\s+(?:teach|prompt|model|guide|assist|demonstrate)\b/i.test(text)) return text;
   return '';
 }
@@ -123,7 +137,8 @@ function frameworkTeachingEvidence(text) {
 function frameworkMemberEvidence(text, contextual = false) {
   if (frameworkVague.test(text) || vagueReaction.test(text)) return '';
   const label = [...(text + '\n').matchAll(skillReactionLabel)].find(match => match.index === 0);
-  const action = label ? text.slice(label[0].trimEnd().length).trim() : text;
+  const action = (label ? text.slice(label[0].trimEnd().length).trim() : text)
+    .replace(/\b(member|youth|client)\s+and\s+(?:the )?(?:DSP|staff|writer|coach|mentor)\s+/i, '$1 ');
   if (frameworkVague.test(action) || vagueReaction.test(action) || missingReaction.test(action)) return '';
   const continuedAction = /\b(?:member|youth|client|he|she|they)\s+(?:engaged in|participated in)\s+[^.!?;]{0,80}?\band\s+([^.!?;]+)$/i.exec(action);
   if (frameworkPastAction.test(action) || frameworkStacked.test(action) || memberCleanup.test(action) || observedSkillStep.test(action) ||
@@ -138,27 +153,27 @@ function frameworkMemberEvidence(text, contextual = false) {
 
 function frameworkStaffEvidence(text) {
   const explicitInstruction = /\b(?:modeled|modelled|demonstrated|showed|taught|coached|prompted|instructed|explained|visual cue|verbal cue|read aloud)\b/i.test(text);
-  const practical = frameworkPractical.test(text) || /\b(?:DSP|staff|writer|coach|mentor)\s+(?:then\s+)?(?:assisted|helped)\s+(?:(?:the )?(?:member|youth|client)\s+)?(?:with|to|by)\s+\S+/i.test(text) ||
-    /\b(?:DSP|staff|writer|coach|mentor)\s+(?:held|placed)\b[^.!?;]{0,40}\b(?:steady|within reach)\b/i.test(text);
+  const shared = text.replace(/\b(?:member|youth|client)\s+and\s+((?:the )?(?:DSP|staff|writer|coach|mentor))\s+/i, '$1 and the member ');
+  const practical = frameworkPractical.test(text) || frameworkHandsOnHelp.test(shared);
   if (practical && !explicitInstruction && !/\b(?:never|did not)\b/i.test(text)) return 'practical assistance';
   if (frameworkTeachingEvidence(text)) return 'instruction';
   if (frameworkRespiteSupport.test(text)) return 'supervision or safety monitoring';
   return '';
 }
 
-function frameworkConnectRelatedSteps(frames, service) {
+function frameworkConnectRelatedSteps(frames) {
   const topics = new Set(frames.flatMap(frame => frame.topics));
   const household = [...topics].filter(topic => frameworkHouseholdStep.test(topic));
   const householdFrames = frames.filter(frame => frame.topics.some(topic => frameworkHouseholdStep.test(topic)));
-  const householdInterventions = householdFrames.filter(frame => frameworkStaffEvidence(frame.text));
-  const householdReset = householdFrames.slice(1).some(frame => frameworkRoutineTransition.test(frame.text));
+  const householdInterventions = householdFrames.filter(frame => frameworkStaffEvidence(frame.analysis));
+  const householdReset = householdFrames.slice(1).some(frame => frameworkRoutineTransition.test(frame.analysis));
   const sharedHousehold = household.length > 1 && !householdReset &&
     (householdFrames.some(frame => frame.topics.filter(topic => frameworkHouseholdStep.test(topic)).length > 1) ||
       householdInterventions.length === 1 ||
-      frames.some(frame => frameworkStaffEvidence(frame.text) &&
-        /\b(?:clean(?:ed|ing)? up|cleanup|clearing up)\s+(?:together|after (?:a |the )?(?:meal|snack|lunch|dinner))\b/i.test(frame.text)));
+      frames.some(frame => frameworkStaffEvidence(frame.analysis) &&
+        /\b(?:clean(?:ed|ing)? up|cleanup|clearing up)\s+(?:together|after (?:a |the )?(?:meal|snack|lunch|dinner))\b/i.test(frame.analysis)));
   const coping = [...topics].filter(topic => frameworkCopingStep.test(topic) && topic !== 'self-regulation');
-  const connectedCoping = service !== 'respite' && coping.length === 1 &&
+  const connectedCoping = coping.length === 1 &&
     [...topics].every(topic => frameworkCopingStep.test(topic)) &&
     frames.some(frame => staffSuggestedBreak.test(frame.text)) &&
     !frames.some(frame => frame.topics.includes(coping[0]) && frameworkRoutineTransition.test(frame.text));
@@ -166,7 +181,7 @@ function frameworkConnectRelatedSteps(frames, service) {
     if (sharedHousehold) frame.topics = [...new Set(frame.topics.map(topic =>
       frameworkHouseholdStep.test(topic) ? 'household cleanup' : topic))];
     if (topics.has('meal preparation') && frameworkSafetyHandling.test(frame.text) &&
-        frameworkStaffEvidence(frame.text) === 'practical assistance' && !frameworkRoutineTransition.test(frame.text)) {
+        frameworkStaffEvidence(frame.analysis) === 'practical assistance' && !frameworkRoutineTransition.test(frame.text)) {
       frame.topics = [...new Set([...frame.topics.filter(topic => topic !== 'appliance safety'), 'meal preparation'])];
     }
     if (connectedCoping) frame.topics = [...new Set(frame.topics.map(topic =>
@@ -183,7 +198,8 @@ function frameworkResolveActor(text, previousActor) {
   const staffSubject = /^(?:the )?(?:DSP|staff|writer|coach|mentor|I)\b/i.test(opening);
   const memberSubject = /^(?:the )?(?:member|youth|client)\b/i.test(opening);
   if (staffSubject || memberSubject) {
-    const mixed = staffSubject && frameworkPastAction.test(opening) || memberSubject && Boolean(frameworkStaffEvidence(opening));
+    const joint = /\b(?:with|and)\s+(?:the )?(?:member|youth|client)\b/i.test(opening);
+    const mixed = staffSubject && (frameworkPastAction.test(opening) || joint);
     return { analysis: text, actor: mixed ? '' : staffSubject ? 'staff' : 'member' };
   }
   const pronoun = /^(?:he|she|they)\s+/i.test(opening);
@@ -201,87 +217,115 @@ function frameworkResolveActor(text, previousActor) {
   return { analysis: text, actor };
 }
 
-function frameworkSplitActivities(entry, service) {
-  const titleTopics = frameworkTopicsFor(entry.heading || '', service);
-  const frames = frameworkSentences(entry.text).flatMap(text => {
-    if (frameworkSource(text) !== 'delivered') return [];
-    const topics = frameworkTopicsFor(text, service);
-    // A leisure aside does not inherit the preceding skill by adjacency.
-    if (service !== 'respite' && !topics.length && (frameworkUnlinkedLeisure.test(text) || frameworkGreetingStaff.test(text)) &&
-        !frameworkTeachingEvidence(text) && !sessionSkillWork.test(text)) return [{ text, topics, irrelevant: true }];
-    if (topics.length < 2) return [{ text, topics }];
-    // Cut only at another explicitly introduced actor. Keep the original excerpt.
-    const pieces = text.split(/\s+(?=(?:and then |then |and |while )?(?:the )?(?:DSP|staff|member|youth|client)\s+(?:then\s+)?(?:worked on|started|began|practiced|washed|cleaned|cooked|folded|used|took|demonstrated|prompted|modeled)\b)/i);
-    return pieces.map(piece => ({ text: piece, topics: frameworkTopicsFor(piece, service) }));
+function frameworkSkillSentences(text) {
+  return frameworkSentences(text).flatMap(line => {
+    if (frameworkSource(line) !== 'delivered') return [line];
+    const boundary = /\s+(?:and then|and|then|while|but)\s+(?=(?:the )?(?:DSP|staff|writer|coach|mentor|member|youth|client)\b)/i;
+    const parts = line.split(boundary);
+    if (parts.length !== 2) return [line];
+    const [first, next] = parts.map(part => frameworkTopicsFor(frameworkActionText(part), 'skills'));
+    const connected = first.some(topic => next.includes(topic)) ||
+      [...first, ...next].every(topic => frameworkHouseholdStep.test(topic)) ||
+      [...first, ...next].every(topic => frameworkCopingStep.test(topic)) ||
+      [...first, ...next].every(topic => ['meal preparation', 'appliance safety'].includes(topic));
+    return first.length && next.length && !connected ? parts : [line];
   });
-  if (service !== 'respite') {
-    for (const [index, frame] of frames.entries()) {
-      if (!staffSuggestedBreak.test(frame.text) ||
-          /\bto (?:the )?(?:guardian|parent|caregiver)\b/i.test(frame.text)) continue;
-      const nearby = frames.slice(Math.max(0, index - 1), index + 2);
-      if (!nearby.some(item => regulationContext.test(item.text))) continue;
-      for (const item of nearby) {
-        if (!item.topics.length && (item === frame || regulationContext.test(item.text) ||
-            /\b(?:returned|came back|rejoined)\b[^.!?;]{0,35}\b(?:after|from) the break\b/i.test(item.text))) {
-          item.topics = ['self-regulation'];
-        }
+}
+
+function frameworkDeliveredFrames(sentences) {
+  let previousActor = '';
+  const frames = [];
+  for (const line of sentences) {
+    if (frameworkSource(line) !== 'delivered') {
+      previousActor = '';
+      continue;
+    }
+    const role = frameworkResolveActor(frameworkActionText(line), previousActor);
+    frames.push({ text: line, ...role });
+    previousActor = role.actor;
+  }
+  return frames;
+}
+
+function frameworkSplitActivities(entry) {
+  const titleTopics = frameworkTopicsFor(entry.heading || '', 'skills');
+  const frames = frameworkDeliveredFrames(frameworkSkillSentences(entry.text));
+  for (const frame of frames) {
+    const { analysis } = frame;
+    const topics = frameworkTopicsFor(analysis, 'skills');
+    const staff = frameworkStaffEvidence(analysis);
+    const targetWork = sessionSkillWork.test(analysis) || /\b(?:practiced|worked on|started working on)\b/i.test(analysis);
+    const response = frameworkMemberEvidence(analysis, true);
+    // A scene-setting sentence, incidental mention or unrelated leisure does not start a skill episode.
+    frame.irrelevant = (frameworkUnlinkedLeisure.test(analysis) || frameworkGreetingStaff.test(analysis)) &&
+      !topics.length && !staff && !targetWork;
+    frame.practice = !frame.irrelevant && Boolean(response || targetWork || staff === 'instruction');
+    frame.practical = staff === 'practical assistance';
+    frame.topics = topics;
+  }
+  const activeTopics = new Set([...titleTopics, ...frames.filter(frame => frame.practice).flatMap(frame => frame.topics)]);
+  const householdPractice = [...activeTopics].some(topic => frameworkHouseholdStep.test(topic));
+  for (const frame of frames) {
+    if (frame.practice) continue;
+    const sharedPractical = frame.practical && (frame.topics.some(topic => activeTopics.has(topic) ||
+      householdPractice && frameworkHouseholdStep.test(topic)) ||
+      activeTopics.has('meal preparation') && frameworkSafetyHandling.test(frame.analysis));
+    if (frame.practical && frame.topics.length && !sharedPractical && activeTopics.size) frame.irrelevant = true;
+    if (!sharedPractical) frame.topics = [];
+  }
+  for (const [index, frame] of frames.entries()) {
+    if (!staffSuggestedBreak.test(frame.analysis) || /\bto (?:the )?(?:guardian|parent|caregiver)\b/i.test(frame.analysis)) continue;
+    const nearby = frames.slice(Math.max(0, index - 1), index + 2);
+    if (!nearby.some(item => regulationContext.test(item.analysis))) continue;
+    for (const item of nearby) {
+      if (!item.topics.length && (item === frame || regulationContext.test(item.analysis) ||
+          /\b(?:returned|came back|rejoined)\b[^.!?;]{0,35}\b(?:after|from) the break\b/i.test(item.analysis))) {
+        item.topics = ['self-regulation'];
       }
     }
   }
-  const household = frameworkConnectRelatedSteps(frames, service);
-  const normalizedTitle = household ? [...new Set(titleTopics.map(topic => frameworkHouseholdStep.test(topic) ? 'household cleanup' : topic))] : titleTopics;
-  const scope = [...new Set([...normalizedTitle, ...frames.flatMap(frame => frame.topics)])];
-  const units = new Map();
-  const targetEvidence = new Map();
+  const household = frameworkConnectRelatedSteps(frames);
+  const titleTopic = titleTopics.length === 1 ? titleTopics[0] : '';
+  const titled = household && frameworkHouseholdStep.test(titleTopic) ? 'household cleanup' : titleTopic;
+  const targets = [...new Set(frames.filter(frame => frame.topics.length === 1).map(frame => frame.topics[0]))];
+  const units = [];
   const unlinked = [];
   const unclearActor = [];
-  let previousActor = '';
-  let current = normalizedTitle.length === 1 ? normalizedTitle[0] : '';
-  const add = (topic, frame) => {
-    if (!units.has(topic)) units.set(topic, []);
-    if (frame) units.get(topic).push(frame);
-  };
-  if (current) add(current);
+  let current;
   for (const frame of frames) {
-    if (frame.topics.length === 1) current = frame.topics[0];
-    const role = frameworkResolveActor(frame.text, previousActor);
-    if (frame.irrelevant) {
-      previousActor = role.actor;
-      continue;
-    }
-    if (role.unclear) {
+    if (frame.irrelevant) continue;
+    if (frame.unclear) {
+      if (current) current.unclearActor = true;
       unclearActor.push(frame.text);
-      if (current) add(current);
       continue;
     }
-    previousActor = role.actor;
-    const scopedFrame = { text: frame.text, analysis: role.analysis };
     if (frame.topics.length > 1) {
-      const directList = memberCleanup.test(frame.text) && /\b(?:such as|including)\b/i.test(frame.text) &&
-        frame.topics.every(topic => ['taking out trash', 'cleaning the table'].includes(topic));
-      for (const topic of frame.topics) {
-        add(topic, directList ? scopedFrame : null);
-        if (service !== 'respite' && (sessionSkillWork.test(frame.text) || frameworkMemberEvidence(frame.text) ||
-            frameworkTeachingEvidence(frame.text))) targetEvidence.set(topic, frame.text);
-      }
-      if (!directList) unlinked.push(frame.text);
-      current = '';
-    } else if (current || scope.length < 2) {
-      add(current || scope[0] || '', scopedFrame);
-    } else if (frameworkTeachingEvidence(frame.text) || frameworkMemberEvidence(frame.text, true) ||
-        frameworkSupportMethod.test(frame.text)) {
-      unlinked.push(frame.text);
+      if (frameworkStaffEvidence(frame.analysis) || frameworkMemberEvidence(frame.analysis, true)) unlinked.push(frame.text);
+      current = undefined;
+      continue;
     }
+    const topic = frame.topics[0] || current?.topic || titled || (targets.length === 1 ? targets[0] : '');
+    if (!topic && targets.length > 1) {
+      if (frameworkStaffEvidence(frame.analysis) || frameworkMemberEvidence(frame.analysis, true) ||
+          frameworkSupportMethod.test(frame.analysis)) unlinked.push(frame.text);
+      continue;
+    }
+    if (!current || topic !== current.topic) {
+      current = { topic, frames: [] };
+      units.push(current);
+    }
+    current.frames.push(frame);
   }
-  if (!units.size) add('');
-  const peerParticipation = units.size === 1 ? frameworkExcerpt(frames.filter(frame => frame.irrelevant &&
+  const namedPractice = entry.heading || entry.text;
+  if (!units.length && (namedPractice.trim() && (!unlinked.length || titled))) units.push({ topic: titled, frames: [] });
+  const peerParticipation = units.length === 1 ? frameworkExcerpt(frames.filter(frame => frame.irrelevant &&
     /\b(?:with peers|with (?:a |the )?peer|played with another member)\b/i.test(frame.text)).map(frame => frame.text)) : '';
   return {
-    units: [...units].map(([topic, activityFrames]) => ({ topic, lines: activityFrames.map(frame => frame.text),
-      analysis: new Map(activityFrames.map(frame => [frame.text, frame.analysis])), statedTarget: targetEvidence.get(topic),
-      peerParticipation,
-      heading: units.size === 1 ? entry.heading : '',
-      label: units.size === 1 && entry.topic ? entry.topic : topic })),
+    units: units.map(({ topic, frames: activityFrames, unclearActor: ambiguousActor }) => ({ topic, lines: activityFrames.map(frame => frame.text),
+      analysis: new Map(activityFrames.map(frame => [frame.text, frame.analysis])),
+      peerParticipation, unclearActor: ambiguousActor || (units.length === 1 && unclearActor.length > 0),
+      heading: units.length === 1 ? entry.heading : '',
+      label: units.length === 1 && entry.topic ? entry.topic : topic })),
     unlinked, unclearActor
   };
 }
@@ -302,11 +346,11 @@ function frameworkSkillFindings(unit, sections) {
   }
   const namedTarget = heading && !/\b(?:watching (?:a |the )?movie|TV|television|recreational activity|board game)\b/i.test(heading)
     ? heading : '';
-  const target = namedTarget || unit.statedTarget || frameworkExcerpt(lines.filter(line => {
+  const target = namedTarget || frameworkExcerpt(lines.filter(line => {
     const action = analysis(line);
     if (sessionMemoryOrSharing.test(line)) return sessionSkillWork.test(action) || Boolean(frameworkTeachingEvidence(action)) ||
       /\b(?:member|youth|client)\s+(?:then\s+)?recalled (?:a|the) positive[- ]memory\b/i.test(action);
-    return Boolean((frameworkTopicsFor(line, 'skills').length || describedSkill.test(line) || referenceSkillPattern.test(line)) &&
+    return Boolean((frameworkTopicsFor(action, 'skills').length || describedSkill.test(action) || referenceSkillPattern.test(action)) &&
       (frameworkMemberEvidence(action) || frameworkStaffEvidence(action) || referenceSkillContext.test(action) ||
         memberCleanup.test(line) || observedHandwashing.test(line))) ||
       (/\b(?:targeted|practiced|worked on)\b/i.test(line) &&
@@ -317,17 +361,17 @@ function frameworkSkillFindings(unit, sections) {
   const teaching = instruction || regulationBreak;
   const practical = frameworkExcerpt(lines.filter(line => frameworkStaffEvidence(analysis(line)) === 'practical assistance'));
   const monitoring = frameworkExcerpt(lines.filter(line => frameworkStaffEvidence(analysis(line)) === 'supervision or safety monitoring'));
-  const staffAction = teaching || practical || monitoring;
+  const staffAction = teaching || practical;
   const reminder = frameworkExcerpt(lines.filter(line => frameworkMemberEvidence(analysis(line), true) &&
     /\b(?:after|with|following|received|needed)\s+(?:a|one|two|three|\d+)\s+(?:(?:verbal|visual|staff)\s+)?(?:reminders?|cues?|prompts?)\b/i.test(analysis(line))));
-  const modeled = lines.filter(line => frameworkTeachingEvidence(analysis(line)) &&
-    /\b(?:demonstrated|modeled|modelled|showed)\b/i.test(analysis(line)));
-  const support = frameworkExcerpt([...modeled, ...lines.filter(line =>
+  const describedMethod = lines.filter(line => frameworkTeachingEvidence(analysis(line)) &&
+    (/\b(?:demonstrated|modeled|modelled|showed|shown)\b/i.test(analysis(line)) || frameworkSpokenCue.test(analysis(line))));
+  const support = frameworkExcerpt([...describedMethod, ...lines.filter(line =>
     ((frameworkStaff.test(analysis(line)) || frameworkMemberEvidence(analysis(line)) || Boolean(teaching) || /^support level\s*:/i.test(line)) &&
       frameworkSupportMethod.test(analysis(line)) && !/\b(?:no|without)\s+(?:any\s+)?(?:verbal|visual|physical)\b/i.test(line)) ||
       frameworkIndependent.test(analysis(line)) || (frameworkMember.test(analysis(line)) &&
         (noAdditionalSupport.test(line) || /\bwithout (?:additional|further) (?:prompts?|cues?|assistance)\b/i.test(line))))]) ||
-    regulationBreak || practical || monitoring || reminder;
+    regulationBreak || practical || reminder;
   const peerTarget = /\b(?:positive peer interaction|social skills|peer interaction|peer conversation|peer boundaries|sharing with peers|turn-taking with peers)\b/i.test(heading) ||
     /\b(?:peer|another member)\b/i.test(narrative) && /\b(?:sharing|turn-taking|conversation|boundaries)\b/i.test(topic);
   const casualPeerActivity = line => peerTarget && /\b(?:watched|played|went|sat)\b/i.test(line) &&
@@ -337,8 +381,13 @@ function frameworkSkillFindings(unit, sections) {
     const action = analysis(line).replace(frameworkUnlinkedLeisure, '').replace(
       /\b(?:greeted|said (?:hello|hi) to|waved to)\s+(?:the )?(?:DSP|staff|writer|coach|mentor),?\s+and\s+/i, '');
     if (frameworkGreetingStaff.test(action) && !/\b(?:then|afterward)\b/i.test(action)) return false;
-    return frameworkMemberEvidence(action, Boolean(topic || heading)) ||
-      /\b(?:member|youth|client|he|she|they)\s+(?:(?:then|also)\s+)*(?:came back|rejoined|took a break|couldn['’]t|managed to|was able to complete)\b/i.test(action);
+    const regulated = Boolean(regulationBreak || frameworkCopingStep.test(topic));
+    const relevantAction = frameworkTopicsFor(action, 'skills').length || frameworkDiscreteStep.test(action) ||
+      frameworkResult.test(action) || frameworkStacked.test(action) || memberCleanup.test(action) ||
+      observedHandwashing.test(action) || /\b(?:prepared|cooked|scrubbed|buckled|used)\b/i.test(action) ||
+      regulated && /\b(?:took a break|returned|rejoined|came back|became upset|grabbed)\b/i.test(action);
+    return relevantAction && (frameworkMemberEvidence(action, Boolean(topic || heading)) ||
+      /\b(?:member|youth|client|he|she|they)\s+(?:(?:then|also)\s+)*(?:came back|rejoined|took a break|couldn['’]t|managed to|was able to complete)\b/i.test(action));
   });
   const specificExcerpt = candidates => frameworkExcerpt(candidates.filter(line => frameworkTopicsFor(line, 'skills').length &&
     /\b(?:member|youth|client)\b/i.test(line))) || frameworkExcerpt(candidates);
@@ -354,30 +403,22 @@ function frameworkSkillFindings(unit, sections) {
       frameworkQuestion('What specific skill did the member work on in this activity?', response || staffAction)),
     frameworkFinding('Staff teaching or practice support', staffAction,
       jointMemory ? 'The DSP and member started the positive-memory activity together. The DSP’s teaching action is unclear.' :
+        monitoring ? 'The note documents supervision or safety monitoring. It does not describe assistance with a skill step.' :
         'The entry does not clearly link a staff teaching action to this skill.',
       frameworkQuestion(jointMemory ? 'What did the DSP say, show, or ask the member to do during the positive-memory activity?' :
         reminder ? 'Who gave the documented reminder or cue, and what did they ask the member to do?' :
         !support ? 'What support, if any, did the DSP provide' + context + ' to help the member with their steps?' :
-        'What, if anything, did the DSP do to guide the member' + context + '?', reminder || response || target)),
+        'What, if anything, did the DSP do to guide the member' + context + '?', reminder || monitoring || response || target)),
     frameworkFinding('Observed member response', response, 'Participation or a general impression does not describe a concrete response.',
       completed ? frameworkQuestion('What did the member actually do or say' + context + '?', staffAction || target) : ''),
     frameworkFinding('Support level', support, 'The type or amount of support for this skill is unclear.',
-      teaching || jointMemory ? frameworkQuestion('What type or amount of support did the member need' + context + ', or which step did they do independently?',
+      staffAction ? frameworkQuestion('What type or amount of support did the member need' + context + ', or which step did they do independently?',
         staffAction || response || target) : ''),
     frameworkFinding('Session outcome', completed, 'The entry does not say what the member attempted, completed, left unfinished, or declined.',
       frameworkQuestion(response ? 'What, if anything, did the member complete, leave unfinished, or decline after that response?' :
         'Which step did the member attempt, complete, leave unfinished, or decline' + context + '?', response || staffAction || target))
   ];
-  const regulationOnly = regulationBreak && !instruction && frameworkCopingStep.test(topic) && topic !== 'self-regulation';
-  if ((!teaching || regulationOnly) && staffAction) {
-    const kind = regulationOnly ? 'a staff-suggested break' : practical ? 'practical assistance' : 'supervision or safety monitoring';
-    findings[1].feedback = 'Documented support: ' + kind + '.';
-    findings.push(frameworkFinding('Intentional skill instruction', '',
-      'The note documents ' + kind + '. It is unclear whether the DSP also guided the member through their skill steps.',
-      frameworkQuestion(regulationOnly ? 'How, if at all, did the DSP guide the member through the coping technique before or after the break?' :
-        'Did the DSP give any instruction, demonstration, or other guidance on the member’s own steps' +
-        context + ', and if so, what?', staffAction)));
-  }
+  if (!teaching && practical) findings[1].feedback = 'Documented support includes practical assistance.';
   if (support && support === regulationBreak) {
     findings[3].feedback = 'Support type: a staff-suggested break for self-regulation. Any stated duration describes the break.';
   }
@@ -412,22 +453,26 @@ function frameworkSkillFindings(unit, sections) {
   return findings;
 }
 
-function frameworkRespiteFindings(unit, shift) {
-  const { lines, topic } = unit;
-  const analysis = line => unit.analysis.get(line) ?? line;
-  const activity = frameworkExcerpt(lines.filter(line => frameworkTopicsFor(line, 'respite').length ||
-    (frameworkMember.test(line) && /\b(?:ate|played|walked|visited|rested|showered|transitioned|joined|received care)\b/i.test(line))));
-  const support = frameworkExcerpt([...lines, ...shift].filter(line => frameworkStaffEvidence(analysis(line)) ||
-    staffAction.test(analysis(line)) || passiveTeaching.test(analysis(line))));
-  const response = frameworkExcerpt(lines.filter(line => frameworkMemberEvidence(analysis(line), Boolean(topic)) ||
-    (frameworkMember.test(line) && overnightEvidence(line))));
+function frameworkRespiteFindings(frames) {
+  const evidence = predicate => frameworkExcerpt(frames.filter(frame => !frame.unclear && predicate(frame.analysis)).map(frame => frame.text));
+  const activity = evidence(line => (frameworkMember.test(line) || frameworkStaff.test(line)) &&
+    (frameworkTopicsFor(line, 'respite').length ||
+      /\b(?:ate|played|walked|visited|rested|showered|transitioned|joined|received care|safety checks|provided respite)\b/i.test(line)));
+  const recap = /\b(?:throughout (?:the |this )?(?:shift|session)|for the entire shift|all night)\b/i;
+  const staffSupport = line => frameworkStaffEvidence(line) || staffAction.test(line) || passiveTeaching.test(line) ||
+    /\b(?:DSP|staff)\s+(?:provided|maintained)\s+(?:general |ongoing |close |continuous )?(?:supervision|safety monitoring)\b|\b(?:supervision|monitoring) (?:was )?provided by (?:the )?(?:DSP|staff)\b/i.test(line);
+  const support = evidence(line => recap.test(line) && staffSupport(line)) || evidence(staffSupport);
+  const response = evidence(line => frameworkMemberEvidence(line) || frameworkMember.test(line) &&
+    (overnightEvidence(line) || /\b(?:rested|remained asleep|stayed awake|showered|transitioned|joined|had (?:a |their )?(?:breakfast|lunch|dinner|snack)|was (?:transported|awake|asleep))\b/i.test(line)));
+  const noDelivered = !frames.length;
   return [
     frameworkFinding('Activity or routine', activity, 'The note does not identify what respite activity, care, or routine actually occurred.',
-      frameworkQuestion('What activity, routine, or respite service took place during this shift?', support || response)),
+      noDelivered ? 'What respite actually took place this shift, including what staff did and what staff observed?' :
+        frameworkQuestion('What activity, routine, or respite service took place during this shift?', support || response)),
     frameworkFinding('Staff support', support, 'The note does not describe actual staff supervision, assistance, or safety monitoring.',
-      frameworkQuestion('What did the DSP supervise, help with, or check during this routine?', activity || response)),
+      noDelivered ? '' : frameworkQuestion('What did the DSP supervise, help with, or check during this shift?', activity || response)),
     frameworkFinding('Observable member response', response, 'The note does not describe an observable member action or status.',
-      frameworkQuestion('What did the member do or say, or what status did staff observe during the routine?', support || activity))
+      noDelivered ? '' : frameworkQuestion('What did the member do or say, or what status did staff observe during this shift?', support || activity))
   ];
 }
 
@@ -446,14 +491,13 @@ function frameworkService(sections, service) {
       placeholder ? 'The note contains placeholder text.' : 'The selected service section has no readable narrative.',
       placeholder ? 'Is this a test note, or what service was actually provided?' : 'What service was actually provided in this section?')] }];
   }
-  const entries = skill ? skillEntries(text) : [{ text }];
-  const grouped = entries.map(entry => frameworkSplitActivities(entry, service));
+  if (!skill) return [{ title: 'Respite details', findings: frameworkRespiteFindings(frameworkDeliveredFrames(frameworkSentences(text))) }];
+  const delivered = frameworkSentences(text).some(line => frameworkSource(line) === 'delivered');
+  const grouped = skillEntries(text).map(frameworkSplitActivities);
   const count = grouped.reduce((sum, entry) => sum + entry.units.length, 0);
-  const shiftWide = skill ? [] : frameworkSentences(text).filter(line => frameworkSource(line) === 'delivered' &&
-    /\b(?:throughout (?:the |this )?(?:shift|session)|for the entire shift|all night)\b/i.test(line));
   let number = 0;
   const results = grouped.flatMap(entry => {
-    const unlinkedStaff = skill && entry.unlinked.some(line => frameworkStaffEvidence(line));
+    const unlinkedStaff = entry.unlinked.some(line => frameworkStaffEvidence(frameworkActionText(line)));
     const unlinkedMethod = unlinkedStaff && entry.unlinked.some(line =>
       frameworkSupportMethod.test(line) || /\b(?:modeled|modelled|demonstrated|showed)\b/i.test(line) ||
       frameworkStaffEvidence(line) === 'practical assistance');
@@ -461,11 +505,15 @@ function frameworkService(sections, service) {
       number += 1;
       const named = unit.label || unit.heading;
       return {
-        title: unit.heading || named || (count > 1 ? 'Activity ' + number : skill ? 'Skill practice details' : 'Respite details'),
+        title: unit.heading || named || (count > 1 ? 'Activity ' + number : 'Skill practice details'),
         activity: Boolean(named || count > 1),
         activityName: named,
-        findings: (skill ? frameworkSkillFindings(unit, sections) : frameworkRespiteFindings(unit, shiftWide)).map(finding => {
-          if (finding.status !== 'review' || !unlinkedStaff) return finding;
+        findings: frameworkSkillFindings(unit, sections).map(finding => {
+          if (finding.status !== 'review') return finding;
+          if (!delivered || unit.unclearActor && ['Observed member response', 'Session outcome'].includes(finding.label)) {
+            return { ...finding, suggestion: '' };
+          }
+          if (!unlinkedStaff) return finding;
           if (finding.label === 'Staff teaching or practice support' || (unlinkedMethod && finding.label === 'Support level')) {
             return { ...finding, feedback: 'Staff support is documented. The note does not link it clearly to this activity.', suggestion: '' };
           }
@@ -487,8 +535,7 @@ function frameworkService(sections, service) {
     }] });
     return items;
   });
-  const delivered = frameworkSentences(text).filter(line => frameworkSource(line) === 'delivered');
-  if (!delivered.length) results.unshift({ title: 'Service delivery', findings: [
+  if (!delivered) results.unshift({ title: 'Service delivery', findings: [
     frameworkFinding('Delivered service', '', 'This section describes reported, historical, or planned information without a delivered service narrative.',
       'What service did the DSP actually provide during this shift?')
   ] });
@@ -619,8 +666,11 @@ function frameworkCompareRecords(records, locations = []) {
         overlap[other].add(index);
       }
     }
-    const label = other => (locations[other] || 'shift ' + (other + 1)) +
-      (prepared[other].date ? ' (' + prepared[other].date + (prepared[other].time ? ', ' + prepared[other].time : '') + ')' : '');
+  }
+  const label = index => (locations[index] || 'shift ' + (index + 1)) +
+    (prepared[index].date ? ' (' + prepared[index].date + (prepared[index].time ? ', ' + prepared[index].time : '') + ')' : '');
+  const reviewedOverlaps = new Set();
+  for (const [index, record] of prepared.entries()) {
     if (similar[index].size) {
       const peer = [...similar[index]][0];
       const same = record.narratives.find((narrative, kind) => frameworkSimilarNarratives(narrative, prepared[peer].narratives[kind]));
@@ -631,9 +681,16 @@ function frameworkCompareRecords(records, locations = []) {
         quote: same.lead
       });
     }
-    if (overlap[index].size) comparisons[index].administrative.push(frameworkFinding('Overlapping recorded shifts', '',
-      'The same member or staff member appears in overlapping time ranges in ' + [...overlap[index]].map(label).join(', ') + '.',
-      frameworkQuestion('Do these times reflect the recorded shifts or a shared session?', record.time)));
+    if (!overlap[index].size || reviewedOverlaps.has(index)) continue;
+    const connected = new Set([index]);
+    for (const shift of connected) {
+      for (const peer of overlap[shift]) connected.add(peer);
+    }
+    for (const shift of connected) reviewedOverlaps.add(shift);
+    const recordsInReview = [...connected].sort((first, second) => first - second).map(label);
+    comparisons[index].administrative.push(frameworkFinding('Overlapping recorded shifts', '',
+      'Overlapping time ranges for the same member or staff connect ' + recordsInReview.join(', ') + '.',
+      'Can a supervisor verify the recorded times for these shifts?'));
   }
   return comparisons;
 }
@@ -788,7 +845,8 @@ function auditManualRecords(raw, selectedService) {
         (sections.serviceDate ? ' · ' + sections.serviceDate.split('\n')[0] : '') + ' · ' : '';
       const label = group.activityName || group.title;
       const title = heading + (results.length > 1 ? service + ' · ' : '') + label;
-      return { ...group, title, activityName: title };
+      return { ...group, title, activityName: title,
+        supervisor: result.service === 'integrity' || result.service === 'administrative' };
     }));
   });
 }

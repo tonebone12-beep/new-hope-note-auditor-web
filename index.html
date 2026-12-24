@@ -171,13 +171,15 @@
       ['member', /^(?:Member Name|Member)(?=\s*:|\t|$)/i],
       ['serviceDate', /^(?:Date of Shift|Service Date|Date of Service)(?=\s*:|\t|$)/i],
       ['shiftTime', /^(?:Time of Shift|Actual Service Time|Shift Time|Service Time)(?=\s*:|\t|$)/i],
+      ['respiteTime', /^(?:Respite Time|Respite Service Time|S5150 Time)(?=\s*:|\t|$)/i],
       ['skillTime', /^Skill[ -]Building Time(?=\s*:|\t|$)/i],
       ['goals', /^(?:Treatment Goals Reviewed per CFT|Treatment Goals|Goals Reviewed|Written Goals|Authorized Goals?|Service Plan (?:Goals?|Objectives?))(?=\s*:|\t|$)/i],
       ['progress', /^(?:Is Member Making Progress Towards Treatment Goals|Progress Toward Goals|Progress or Continued Need|Progress)(?=\s*:|\t|$)/i],
       ['guardian', /^(?:Please Explain the Update Provided to Guardian or Designated Adult|Guardian or Designated Adult Update|Guardian \/ Designated Adult Update|Guardian Update|Guardian Communication)(?=\s*:|\t|$)/i],
       ['staffName', /^Staff (?:Name|Initials)(?=\s*:|\t|$)/i],
       ['signature', /^(?:Staff Signature|Electronic Signature|Signature|Signed by)(?=\s*:|\t|$)/i],
-      ['signedDate', /^(?:Date Signed|Signed Date|Signature Date)(?=\s*:|\t|$)/i],
+      ['signedDate', /^(?:Date Signed|Signed Date|Signature Date|Signature Timestamp|Signed At|Date and Time Signed)(?=\s*:|\t|$)/i],
+      ['signedTime', /^(?:Time Signed|Signed Time|Signature Time)(?=\s*:|\t|$)/i],
       ['metadata', /^(?:End audited field|Note (?:ID|number|#)|Report ID|Record ID|Diagnosis Codes?|Location|Report Type|Treatment Plan Goals and Crisis Plan[^:\t]*)(?=\s*:|\t|$)/i]
     ];
     const explicitNone = /^(?:(?:no(?: targeted)? skill(?:[ -]building| practice)?(?: activities| interventions?)?(?: was| were)? (?:occurred|provided|recorded|documented))|no (?:targeted )?skill(?:[ -]building| practice)(?: activities)?(?: this shift| at this time)?|not applicable|n\/a|none)[.!]?$/i;
@@ -187,7 +189,7 @@
     const noAdditionalSupport = /\bno (?:additional )?(?:staff )?(?:prompts?|cues?|help|assistance|support) (?:was |were )?(?:needed|required|provided)\b/i;
     const teachingAction = /\b(?:staff|DSP)\s+(?:(?:then|directly|also)\s+)?(?:modeled|modelled|demonstrated|prompted|reminded|redirected|guided|showed|explained|assisted|offered (?:practice|an opportunity to practice)|gave\s+(?:\S+\s+){0,5}(?:cues?|reminders?|instructions?|guidance)|provided\s+(?:(?!(?:no|not|without|neither)\b)[^\s.!?;]+\s+){0,5}(?:prompt\w*|cues?|reminders?|instructions?|guidance|assistance))\b/i;
     const passiveTeaching = /(?<!\b(?:no|without)\s+(?:\w+\s+){0,3})\b(?:prompts?|prompting|cues?|reminders?|instructions?|guidance)\s+(?:(?:was|were)\s+)?(?:provided|given)\s+by\s+(?:the\s+)?(?:DSP|staff|writer|coach|mentor)\b/i;
-    const conjoinedModeling = /\b(?:DSP|staff|writer|coach|mentor|I)\s+(?:(?:then|also)\s+)*(?:provided|gave|offered|gathered|brought|prepared|set out|explained|reviewed|prompted|guided|helped|assisted|supervised)\b(?:(?!(?:\b(?:and|while|as|before|after|when|then)\s+|,\s*)(?:the\s+)?(?:member|youth|client|peer|parent|guardian|caregiver|he|she|they)\b)[^.!?;]){0,180}?\b(?:and\s+(?:then\s+)?|then\s+)(?:also\s+)?(?:demonstrated|modeled|modelled|showed)\b/i;
+    const conjoinedModeling = /\b(?:DSP|staff|writer|coach|mentor|I)\s+(?:(?:then|also)\s+)*(?:provided|gave|offered|gathered|brought|prepared|placed|set out|explained|reviewed|prompted|guided|helped|assisted|supervised)\b(?:(?!(?:\b(?:and|while|as|before|after|when|then)\s+|,\s*)(?:the\s+)?(?:member|youth|client|peer|parent|guardian|caregiver|he|she|they)\b)[^.!?;]){0,180}?\b(?:and\s+(?:then\s+)?|then\s+)(?:also\s+)?(?:demonstrated|modeled|modelled|showed)\b/i;
     const placeholderText = /^(?:\s*(?:test|placeholder|lorem ipsum|tbd)[\s.,;:!?-]*)+$/i;
     const describedSkill = /\b(?:bed[ -]making|making (?:his|her|their|the) bed|personal hygiene|morning routine|reading comprehension|reading a story|writing down .*?answers|working .{0,60}? (?:putting|organizing|assembling) information|organizing .{0,40}? (?:information|materials)|turn.taking|taking turns|social interaction|hygiene|self-care|food preparation|sorting|sequencing|requesting help|laundry|safe transitions)\b/i;
     const memberCleanup = /\b(?:member|youth|client|he|she|they)\s+(?:(?:also|then|independently)\s+)*(?:(?:participated in|engaged in|helped (?:with|to))\s+(?:(?:independent living|household) (?:activities|tasks|chores),?\s+(?:such as|including)\s+)?)?(?:(?:take|took|taking) (?:out (?:the )?(?:trash|garbage)|(?:the )?(?:trash|garbage) out)|dispos(?:e|ed|ing) of (?:the )?(?:trash|garbage)|(?:clean(?:ed|ing)?|wip(?:e|ed|ing)|clear(?:ed|ing)?) (?:off )?(?:(?:the|a|his|her|their) )?table)\b/i;

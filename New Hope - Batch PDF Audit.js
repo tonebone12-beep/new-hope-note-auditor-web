@@ -32,7 +32,7 @@
     return '';
   }
 
-  const noteHeaderFields = ['member', 'serviceDate', 'shiftTime', 'skillTime', 'staffName', 'signature', 'signedDate', 'goals', 'progress'];
+  const noteHeaderFields = ['member', 'serviceDate', 'shiftTime', 'respiteTime', 'skillTime', 'staffName', 'signature', 'signedDate', 'signedTime', 'goals', 'progress'];
 
   function textRows(fragments) {
     const rows = [];
@@ -497,13 +497,18 @@
     let checked = 0;
     const exceptions = [];
     const records = [];
+    const sectionsByNote = notes.map(note => {
+      const sections = splitNote(note.lines.join('\n'));
+      if (!sections.member && note.member) sections.member = note.member;
+      return sections;
+    });
+    const comparisons = frameworkCompareRecords(sectionsByNote, notes.map(note => pageLabel([...note.pages])));
     for (const [index, note] of notes.entries()) {
-      const text = note.lines.join('\n');
-      const sections = splitNote(text);
+      const sections = sectionsByNote[index];
       const pages = [...note.pages];
       const general = note.services.has('general');
       const services = frameworkServicesForShift(sections, general ? ['general'] : note.services);
-      for (const { service, groups } of auditFunctionalRecord(sections, services)) {
+      for (const { service, groups } of auditFunctionalRecord(sections, services, comparisons[index])) {
         if (!['integrity', 'administrative'].includes(service)) checked += 1;
         const result = {
           number: index + 1, pages,
@@ -576,10 +581,13 @@
   function memoReport(fileName, pages, audit, coverage) {
     const unreadable = pages.filter(page => page.problem);
     const exceptions = groupMemoNotes(audit.exceptions);
+    const questions = audit.exceptions.reduce((count, record) => count + record.groups.reduce((total, group) =>
+      total + group.messages.filter(message => message.status === 'review' && message.suggestion).length, 0), 0);
     return {
       file: fileName.replace(/[\r\n]/g, ' '),
       summary: exceptions.count + (exceptions.count === 1 ? ' note' : ' notes') + ' to review · ' +
-        audit.exceptions.length + ' flagged sections · ' + audit.checked + ' service sections checked · ' + pages.length + ' PDF pages',
+        questions + (questions === 1 ? ' clarification question · ' : ' clarification questions · ') +
+        audit.checked + ' service sections checked · ' + pages.length + ' PDF pages',
       empty: audit.checked ? 'No content gaps were flagged in the audited sections.' :
         'No service sections could be audited.',
       days: exceptions.days,

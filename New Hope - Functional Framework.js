@@ -12,7 +12,7 @@ const frameworkTopics = [
   ['washing dishes', /\b(?:dish[ -]?washing|(?:wash\w*|rins\w*|scrubb\w*|dry\w*|return\w*|put(?:t(?:ing)?)? away)\s+(?:(?:an?|one|two|three|the|used|dirty|their)\s+)*(?:dishes|plates?|utensils))\b/i],
   ['floor cleaning', /\b(?:swept|sweep\w*|vacuum\w*|floor clean\w*)\b/i],
   ['household organization', /\b(?:closet|bed-making|making (?:the|their|his|her) bed|(?:fitted|tucked)\s+[^.!?;]{0,24}sheets?|organiz\w* (?:their |the )?(?:bedroom|belongings)|belongings (?:list|checklist))\b/i],
-  ['loading the washer', /\b(?:load\w*|plac\w*|put)\b[^.!?;]{0,45}\b(?:washer|washing machine)\b/i],
+  ['loading the washer', /\b(?:(?:load\w*|plac\w*|put)\b[^.!?;]{0,45}\b(?:washer|washing machine)|(?:washer|washing machine)[ -]loading)\b/i],
   ['choosing washer settings', /\b(?:wash cycle|washer (?:settings|controls))\b/i],
   ['transferring laundry', /\b(?:mov\w*|transfer\w*|load\w*|put)\b[^.!?;]{0,48}\bdryer\b/i],
   ['folding laundry', /\b(?:fold\w*[^.!?;]{0,20}(?:towels|shirts|clothes|laundry)|towel folding)\b/i],
@@ -29,9 +29,9 @@ const frameworkTopics = [
   ['schoolwork', /\b(?:homework|schoolwork|assignment)\b/i],
   ['organizing project materials', /\b(?:poster|organiz\w* (?:the |their )?(?:information|materials)|project materials)\b/i],
   ['stacking cups', /\bstack(?:ed|ing)?\s+(?:(?:the|plastic|\d+|one|two|three|four)\s+)*cups\b/i],
-  ['sharing materials', /\b(?:shar(?:e[ds]?|ing)\b[^.!?;]{0,35}\b(?:legos?|logos|materials|pieces|toys)|(?:legos?|logos|materials|pieces|toys)\b[^.!?;]{0,35}\bsharing)\b/i],
+  ['sharing materials', /\b(?:sharing skills?|shar(?:e[ds]?|ing)\b[^.!?;]{0,35}\b(?:legos?|logos|building blocks?|materials|pieces|toys)|(?:legos?|logos|building blocks?|materials|pieces|toys)\b[^.!?;]{0,35}\bsharing)\b/i],
   ['turn-taking', /\b(?:turn[- ]taking|tak(?:e|ing) turns|took turns|(?:ask\w*|wait\w*)[^.!?;]{0,18}\b(?:for (?:a |their |his |her )?turn|until (?:the |a )?peer finished))\b/i],
-  ['conversation and peer interaction', /\b(?:conversation|greet\w* (?:the |a )?peers?|asked (?:a |the )?peer to join|invit\w* (?:a |the )?(?:peer|another member)|introduc\w* (?:self|himself|herself|themselves)|respectful communication)\b/i],
+  ['conversation and peer interaction', /\b(?:conversation|greet\w* (?:the |a )?peers?|asked (?:a |the )?peer to join|invit\w* (?:a |the )?(?:peer|another member)|introduc\w* (?:self|himself|herself|themselves)|respectful communication|communication skills?)\b/i],
   ['conversation and peer interaction', frameworkPeerConversation],
   ['boundaries and consent', /\b(?:personal boundaries|personal space|ask\w* (?:first |a peer )?before borrow\w*|asking permission|peer['’]s refusal)\b/i],
   ['choice-making', /\b(?:choice[- ]making|decision[- ]making|(?:chose|selected|choosing)\b[^.!?;]{0,35}\b(?:from|between) (?:two|three|the) (?:options|programs|activities))\b/i],
@@ -53,7 +53,11 @@ const frameworkMember = /\b(?:member|youth|client|he|she|they)\b/i;
 const frameworkStaff = /\b(?:DSPs?|staff|(?:the )?writer|coach|mentor|I)\b/i;
 const frameworkReport = /^(?:(?:the |his |her |their )?(?:guardian|parent|caregiver|mother|father)\b|(?:per|according to) (?:the |his |her |their )?(?:guardian|parent|caregiver|mother|father)\b)|\b(?:DSP|staff)\s+(?:informed|updated|told|recommended to)\s+(?:the )?(?:guardian|parent|caregiver)\b/i;
 const frameworkHistory = /^(?:historically|previously|yesterday|last (?:week|shift|session|month)|at home yesterday)\b|\b(?:during (?:a |the )?(?:prior|previous) (?:shift|session)|last night|at home yesterday)\b/i;
-const frameworkPlan = /^(?:goal\b|(?:written|authorized|treatment|service plan) goal\b)|\b(?:will (?:practice|work on|continue|learn)|plans? to|would like to|is expected to|proposed for|scheduled for|next (?:shift|session|visit)|in the future)\b/i;
+const frameworkPlan = /^(?:goal\b|(?:written|authorized|treatment|service plan) goal\b)|\b(?:will (?:practice|work on|continue|learn)|plan(?:s|ned)? to|would like to|is expected to|proposed for|scheduled for|next (?:shift|session|visit)|in the future)\b/i;
+const frameworkPurposePhrase = /\bto\s+(?:practice|develop|improve|work on)\s+/i;
+const frameworkPurposeActivity = /\b(?:DSPs?|staff|writer|coach|mentor|member|youth|client|I|we|he|she|they)(?:\s+(?:and|with)\s+(?:the\s+)?(?:DSP|staff|writer|coach|mentor|member|youth|client))*\s+(?:(?:then|also|both|together|today|later)\s+)*(?:went|walked|traveled|visited|met|took (?:the )?(?:member|youth|client|them|him|her)|brought (?:the )?(?:member|youth|client|them|him|her)|held|conducted|led|completed|attempted|started|began|did|played|used|worked|participated|engaged|practiced)\b(?!\s+not\b)/i;
+const frameworkCompletedActivity = /\b(?:activity|exercise|session|game)\b[^.!?;]{0,45}\b(?:was|were) (?:held|conducted|started|completed|attempted|played)\b/i;
+const frameworkProposedActivity = /\b(?:will|would|may|might)\s+(?:go|visit|meet|attend|lead|start|play|use|hold|run|practice|develop|improve|work)\b|\b(?:planned|scheduled|intended|hoped|wanted|proposed|suggested|discussed)\b/i;
 const frameworkVague = /^\s*(?:(?:the )?(?:member|youth|client|he|she|they)\s+)?(?:(?:was|were|stayed|seemed|remained|appeared)\s+)?(?:cooperative|engaged|fine|good|happy|did well|had a good day|participated|participated appropriately)(?:\s+(?:during|throughout|in|for)\b[^.!?;]*)?[.!?]?\s*$/i;
 const frameworkPastAction = /\b(?:member|youth|client|he|she|they)\s+(?:(?:also|then|later|initially|independently|with (?:staff )?(?:help|support))\s+)*(?:asked|answered|said|stated|requested|selected|chose|gathered|found|located|handed|placed|put|packed|picked up|took out|took the|took a turn|took turns|waited|shared|invited|greeted|started a conversation|introduced|listened to|followed|responded by|used|recalled|read|wrote|drew|checked|washed|rinsed|scrubbed|dried|brushed|folded|loaded|unloaded|swept|vacuumed|cleaned|wiped|cleared|disposed of|cooked|made|prepared|measured|mixed|poured|stirred|set|moved|finished|completed|attempted|tried|declined|refused|stopped|left|did not (?:want to |finish|complete|participate|join)|could not|was unable to|needed help|became upset|grabbed|returned|slept|woke|was asleep|was awake|buckled|fastened|ate|drank|rode|walked|sat|went|watched|played)\b/i;
 const frameworkResult = /\b(?:completed|finished|partially|attempted|tried|declined|refused|stopped|left (?:the rest|[^.!?;]{0,30} unfinished)|did not (?:finish|complete|participate|join)|could not|was unable to|needed help|returned to)\b/i;
@@ -69,6 +73,7 @@ const frameworkSafetyHandling = /\b(?:oven|stove|microwave|hot (?:tray|pan|pot|e
 const frameworkGreetingStaff = /\b(?:greeted|said (?:hello|hi) to|waved to)\s+(?:the )?(?:DSP|staff|writer|coach|mentor)\b/i;
 const frameworkHistoryLead = /\b(?:used to|had previously|prior (?:session|shift|visit)|previous(?:ly| session| shift| visit)|last (?:session|shift|visit|week)|yesterday|earlier on (?:a |another )?different (?:shift|day))\b/i;
 const frameworkHouseholdStep = /^(?:washing dishes|cleaning the table|taking out trash)$/;
+const frameworkLaundryStep = /^(?:laundry|loading the washer|choosing washer settings|transferring laundry|folding laundry|putting away laundry)$/;
 const frameworkVehicleStep = /^(?:vehicle cleaning|floor cleaning|taking out trash)$/;
 const frameworkRoutineTransition = /\b(?:different|new|next|second|another|separate) (?:activity|skill|task)\b|\b(?:later|afterward|subsequently)\b[^.!?;]{0,22}\b(?:DSP|staff)\b/i;
 const frameworkCopingStep = /^(?:five-senses coping technique|coping with a positive memory|breathing to regulate emotions|self-regulation)$/;
@@ -77,7 +82,14 @@ const frameworkHandsOnHelp = /\b(?:DSPs?|staff|writer|coach|mentor|I)\s+(?:and\s
 const frameworkSpokenCue = /\b(?:DSP|staff|writer|coach|mentor|I)\s+(?:(?:then|also)\s+)*(?:asked|told|reminded)\s+(?:the )?(?:member|youth|client|them|him|her)\s+to\s+\S+/i;
 const frameworkSequentialGuidance = /\bstep[- ]by[- ]step (?:guidance|instructions?|directions?|prompts?|cues?|assistance|support|help|coaching)\b|\b(?:guid(?:ed|ing)|walk(?:ed|ing))\b[^.!?;]{0,75}\b(?:step[- ]by[- ]step|one step at a time|through each step)\b|\b(?:walked|took|went through) (?:the |each )?(?:member|youth|client|them|him|her)?\s*(?:through )?each step\b/i;
 const frameworkConcreteAbility = /\b(?:member|youth|client|he|she|they)\s+(?:(?:then|also|finally|independently)\s+)*(?:(?:was|were) able to|managed to)\s+(?:answer|choose|select|gather|find|put|pack|pick up|take (?:out|a turn)|throw away|dispose of|remove|empty|wait|share|invite|talk|speak|discuss|use|recall|name|identify|count|read|write|draw|wash|rinse|scrub|dry|brush|fold|load|sweep|vacuum|clean|wipe|clear|shower|cook|prepare|measure|mix|pour|stack|complete|finish|resume|return|rejoin|calm down)\b/i;
-const frameworkNoService = /^(?:(?:today['’]s |the |this |scheduled )?(?:(?:respite|skill[- ]building|behavior coaching|mentoring) )?(?:session|visit|shift|appointment) (?:was |is |got )?cancell?ed\b|(?:the )?(?:guardian|caregiver|DSP|staff|member|family) cancell?ed (?:the |today['’]s |this )?(?:(?:respite|skill[- ]building|behavior coaching|mentoring) )?(?:session|visit|shift|appointment)\b|no (?:(?:direct|respite|skill[- ]building|behavior coaching|mentoring) )?services? (?:was |were )?(?:provided|delivered|rendered|performed|took place|occurred)\b|(?:(?:the )?(?:member|youth|client) (?:was (?:a )?)?)?no[- ]show\b|(?:the )?(?:member|youth|client) did not (?:attend|arrive for) (?:the |today['’]s )?(?:session|visit|appointment)\b)/i;
+const frameworkNoService = [
+  /^(?:(?:today['’]s |the |this |scheduled )?(?:(?:respite|skill[- ]building|behavior coaching|mentoring) )?(?:session|visit|shift|appointment|services?) (?:was |were |is |got )?(?:cancell?ed|not (?:provided|delivered|rendered))|cancell?ed (?:session|visit|appointment|services?))\b/i,
+  /^(?:respite|skill[- ]building|behavior coaching|mentoring) (?:was |were )?(?:cancell?ed|not (?:provided|delivered|rendered))\b/i,
+  /^(?:the )?(?:guardian|caregiver|DSP|staff|member|family) cancell?ed (?:the |today['’]s |this )?(?:(?:respite|skill[- ]building|behavior coaching|mentoring) )?(?:session|visit|shift|appointment|services?)\b/i,
+  /^no (?:(?:direct|respite|skill[- ]building|behavior coaching|mentoring) )?(?:services?|session|visit)(?: was| were)? (?:provided|delivered|rendered|performed|took place|occurred)\b/i,
+  /^(?:(?:the )?(?:member|youth|client|session|visit|appointment) (?:was (?:a )?)?)?no[- ]show\b|^(?:the )?(?:member|youth|client) did not (?:show(?: up)?\b|(?:attend|arrive for) (?:the |this |today['’]s )?(?:session|visit|appointment)\b)/i,
+  /^(?:the )?(?:DSP|staff(?: member)?|coach|mentor|worker|provider|I)\b[^.!?;]{0,70}\b(?:(?:unable|not able) to|could(?: not|n['’]t)|did not) (?:attend|make|come to|arrive for)(?:\s+(?:(?:the|this|today['’]s|their)\s+)?(?:scheduled\s+)?(?:session|visit|shift|appointment)\b|(?=\s*(?:[.!?]|$|due\b|because\b)))/i
+];
 
 function frameworkActionText(text) {
   // Interpret common narrative typos without altering the evidence shown to staff.
@@ -100,6 +112,11 @@ function frameworkSource(sentence) {
   if (frameworkHistory.test(sentence) || (frameworkHistoryLead.test(sentence) &&
       !/\b(?:today|this session|this shift|during the current activity|now)\b/i.test(sentence))) return 'historical';
   if (frameworkPlan.test(sentence)) return 'planned';
+  const purpose = frameworkPurposePhrase.exec(sentence);
+  if (purpose) {
+    const lead = sentence.slice(0, purpose.index);
+    if (frameworkProposedActivity.test(lead) && !frameworkPurposeActivity.test(lead)) return 'planned';
+  }
   return 'delivered';
 }
 
@@ -109,6 +126,32 @@ function frameworkTopicsFor(text, service) {
   const specificHygiene = matches.some(name => /handwashing|toothbrushing|shower/.test(name));
   const specificLaundry = matches.some(name => /washer|transferring laundry|folding laundry|putting away laundry/.test(name));
   return matches.filter(name => !(name === 'personal hygiene' && specificHygiene) && !(name === 'laundry' && specificLaundry));
+}
+
+function frameworkPracticePurpose(text) {
+  const marker = frameworkPurposePhrase.exec(text);
+  if (!marker) return null;
+  const lead = text.slice(0, marker.index).trim();
+  const purposeAndRest = text.slice(marker.index + marker[0].length);
+  const nextAction = lead
+    ? /,?\s+(?:and(?: then)?|then|but|while|where)\s+(?=(?:the )?(?:DSP|staff|member|youth|client|he|she|they)\b)/i.exec(purposeAndRest)
+    : /,\s*(?=(?:the )?(?:DSP|staff|member|youth|client|he|she|they)\b)/i.exec(purposeAndRest);
+  const purpose = nextAction ? purposeAndRest.slice(0, nextAction.index) : purposeAndRest;
+  const trailingAction = nextAction ? purposeAndRest.slice(nextAction.index + nextAction[0].length) : '';
+  const activity = lead || trailingAction;
+  const skill = purpose.split(/\s+(?:through|using|by|during)\b/i, 1)[0];
+  const topics = /^sharing(?: with (?:a peer|peers))?[.!?]?$/i.test(skill.trim()) ? ['sharing materials'] : frameworkTopicsFor(skill, 'skills');
+  const specific = topics.length || describedSkill.test(skill) || referenceSkillPattern.test(skill) || /\bfine[- ]motor (?:skills?|control)\b/i.test(skill);
+  const observed = frameworkMemberEvidence(activity, true) && !/\b(?:asked|said|stated|requested|wanted|intended|declined|refused)\s*$/i.test(activity);
+  // Asking the member to perform the skill is itself a documented instruction.
+  const cue = Boolean(lead && frameworkSpokenCue.test(lead + ' ' + marker[0] + skill));
+  const occurred = frameworkPurposeActivity.test(activity) || frameworkCompletedActivity.test(activity) || observed ||
+    frameworkTeachingEvidence(activity) || cue;
+  return {
+    action: cue ? text : [lead, trailingAction].filter(Boolean).join(', '),
+    topics: specific && occurred ? topics : [],
+    documented: Boolean(specific && occurred)
+  };
 }
 
 function frameworkExcerpt(candidates) {
@@ -193,7 +236,10 @@ function frameworkConnectRelatedSteps(frames) {
     !frames.some(frame => frame.topics.includes(coping[0]) && frameworkRoutineTransition.test(frame.text));
   const connectedVehicle = topics.has('vehicle cleaning') && [...topics].every(topic => frameworkVehicleStep.test(topic)) &&
     !frames.some(frame => frameworkRoutineTransition.test(frame.analysis) && !frame.topics.includes('vehicle cleaning'));
+  const connectedLaundry = topics.has('laundry') && [...topics].every(topic => frameworkLaundryStep.test(topic)) &&
+    !frames.some(frame => frameworkRoutineTransition.test(frame.analysis));
   for (const frame of frames) {
+    if (connectedLaundry && frame.topics.length) frame.topics = ['laundry'];
     if (connectedVehicle && frame.topics.length) frame.topics = ['vehicle cleaning'];
     if (sharedHousehold) frame.topics = [...new Set(frame.topics.map(topic =>
       frameworkHouseholdStep.test(topic) ? 'household cleanup' : topic))];
@@ -242,6 +288,7 @@ function frameworkSkillSentences(text) {
     const [first, next] = parts.map(part => frameworkTopicsFor(frameworkActionText(part), 'skills'));
     const connected = first.some(topic => next.includes(topic)) ||
       [...first, ...next].every(topic => frameworkHouseholdStep.test(topic)) ||
+      [...first, ...next].every(topic => frameworkLaundryStep.test(topic)) ||
       [...first, ...next].every(topic => frameworkCopingStep.test(topic)) ||
       [...first, ...next].every(topic => ['meal preparation', 'appliance safety'].includes(topic));
     return first.length && next.length && !connected ? parts : [line];
@@ -267,10 +314,15 @@ function frameworkSplitActivities(entry) {
   const titleTopics = frameworkTopicsFor(entry.heading || '', 'skills');
   const frames = frameworkDeliveredFrames(frameworkSkillSentences(entry.text));
   for (const frame of frames) {
+    const purpose = frameworkPracticePurpose(frame.analysis);
+    // A stated purpose can establish the target. Other checkpoints use the
+    // documented actions without the purpose clause.
+    if (purpose) frame.analysis = purpose.action;
+    frame.purpose = Boolean(purpose?.documented);
     const { analysis } = frame;
-    const topics = frameworkTopicsFor(analysis, 'skills');
+    const topics = purpose?.topics.length === 1 ? purpose.topics : frameworkTopicsFor(analysis, 'skills');
     const staff = frameworkStaffEvidence(analysis);
-    const targetWork = sessionSkillWork.test(analysis) || /\b(?:practiced|worked on|started working on)\b/i.test(analysis);
+    const targetWork = frame.purpose || sessionSkillWork.test(analysis) || /\b(?:practiced|worked on|started working on)\b/i.test(analysis);
     const response = frameworkMemberEvidence(analysis, true);
     // A scene-setting sentence, incidental mention or unrelated leisure does not start a skill episode.
     frame.irrelevant = (frameworkUnlinkedLeisure.test(analysis) || frameworkGreetingStaff.test(analysis)) &&
@@ -288,12 +340,14 @@ function frameworkSplitActivities(entry) {
       frame.topics.some(candidate => candidate === titleTopic ||
         frameworkCopingStep.test(titleTopic) && frameworkCopingStep.test(candidate) ||
         frameworkHouseholdStep.test(titleTopic) && frameworkHouseholdStep.test(candidate) ||
+        titleTopic === 'laundry' && frameworkLaundryStep.test(candidate) ||
         titleTopic === 'vehicle cleaning' && frameworkVehicleStep.test(candidate) ||
         titleTopic === 'personal hygiene' && /^(?:handwashing|toothbrushing|shower routine)$/.test(candidate) ||
         titleTopic === 'meal preparation' && candidate === 'appliance safety')));
     const unclearActor = frames.filter(frame => frame.unclear).map(frame => frame.text);
     return { units: [{ topic, heading: entry.heading, label: entry.topic,
       lines: scoped.map(frame => frame.text), analysis: new Map(scoped.map(frame => [frame.text, frame.analysis])),
+      purposes: new Set(scoped.filter(frame => frame.purpose).map(frame => frame.text)),
       peerParticipation: frameworkPeerParticipation(frames), unclearActor: unclearActor.length > 0 }], unlinked: [], unclearActor };
   }
   const activeTopics = new Set([...titleTopics, ...frames.filter(frame => frame.practice).flatMap(frame => frame.topics)]);
@@ -352,6 +406,7 @@ function frameworkSplitActivities(entry) {
   return {
     units: units.map(({ topic, frames: activityFrames, unclearActor: ambiguousActor }) => ({ topic, lines: activityFrames.map(frame => frame.text),
       analysis: new Map(activityFrames.map(frame => [frame.text, frame.analysis])),
+      purposes: new Set(activityFrames.filter(frame => frame.purpose).map(frame => frame.text)),
       peerParticipation, unclearActor: ambiguousActor || (units.length === 1 && unclearActor.length > 0), label: topic })),
     unlinked, unclearActor
   };
@@ -378,17 +433,18 @@ function frameworkSkillFindings(unit, sections) {
     return [frameworkFinding('Placeholder text', '', 'This activity contains placeholder text.',
       'Is this a test entry, or what skill-building activity actually occurred?')];
   }
-  const namedTarget = heading && !/\b(?:watching (?:a |the )?movie|TV|television|recreational activity|board game)\b/i.test(heading)
+  const namedTarget = heading && (lines.length || unit.peerParticipation) && !/\b(?:watching (?:a |the )?movie|TV|television|recreational activity|board game)\b/i.test(heading)
     ? heading : '';
   const target = namedTarget || frameworkExcerpt(lines.filter(line => {
+    if (unit.purposes.has(line)) return true;
     const action = analysis(line);
-    if (sessionMemoryOrSharing.test(line)) return sessionSkillWork.test(action) || Boolean(frameworkTeachingEvidence(action)) ||
+    if (sessionMemoryOrSharing.test(action)) return sessionSkillWork.test(action) || Boolean(frameworkTeachingEvidence(action)) ||
       /\b(?:member|youth|client)\s+(?:then\s+)?recalled (?:a|the) positive[- ]memory\b/i.test(action);
     return Boolean((frameworkTopicsFor(action, 'skills').length || describedSkill.test(action) || referenceSkillPattern.test(action)) &&
       (frameworkMemberEvidence(action) || frameworkStaffEvidence(action) || referenceSkillContext.test(action) ||
-        memberCleanup.test(line) || observedHandwashing.test(line))) ||
-      (/\b(?:targeted|practiced|worked on)\b/i.test(line) &&
-        /\b(?:skill|sequenc\w*|sort\w*|match\w*|organiz\w*|coping|self[- ]regulat\w*)\b/i.test(line));
+        memberCleanup.test(action) || observedHandwashing.test(action))) ||
+      (/\b(?:targeted|practiced|worked on)\b/i.test(action) &&
+        /\b(?:skill|sequenc\w*|sort\w*|match\w*|organiz\w*|coping|self[- ]regulat\w*)\b/i.test(action));
   }));
   const regulationBreak = frameworkBreakEvidence(lines, topic);
   const instruction = frameworkExcerpt(lines.filter(line => frameworkStaffEvidence(analysis(line)) === 'instruction'));
@@ -405,7 +461,8 @@ function frameworkSkillFindings(unit, sections) {
     ((frameworkStaff.test(analysis(line)) || frameworkMemberEvidence(analysis(line)) || Boolean(teaching) || /^support level\s*:/i.test(line)) &&
       (frameworkSupportMethod.test(analysis(line)) || frameworkSequentialGuidance.test(analysis(line))) &&
       !/\b(?:no|without)\s+(?:any\s+)?(?:verbal|visual|physical|step[- ]by[- ]step)\b/i.test(line)) ||
-      frameworkIndependent.test(analysis(line)) || (frameworkMember.test(analysis(line)) &&
+      (frameworkIndependent.test(analysis(line)) && (!unit.purposes.has(line) || frameworkTopicsFor(analysis(line), 'skills').length)) ||
+      (frameworkMember.test(analysis(line)) &&
         (noAdditionalSupport.test(line) || /\bwithout (?:additional|further) (?:prompts?|cues?|assistance)\b/i.test(line))))]) ||
     regulationBreak || practical;
   const peerTarget = /\b(?:positive peer interaction|social skills|peer interaction|peer conversation|peer boundaries|sharing with peers|turn-taking with peers)\b/i.test(heading) ||
@@ -514,29 +571,84 @@ function frameworkRespiteFindings(frames) {
   ];
 }
 
-function frameworkCanceledService(sentences, service) {
-  const cancellation = frameworkExcerpt(sentences.filter(line => frameworkNoService.test(line)));
-  if (!cancellation) return '';
-  const delivered = sentences.some(line => {
+function frameworkDeliveredService(sentences, service) {
+  return sentences.some(line => {
     if (frameworkSource(line) !== 'delivered') return false;
-    const action = frameworkActionText(line.replace(frameworkNoService, ''));
+    const cancellation = frameworkNoService.find(pattern => pattern.test(line));
+    const action = frameworkActionText(cancellation ? line.replace(cancellation, '') : line);
     const staff = frameworkStaffEvidence(action);
-    return staff === 'instruction' || staff === 'practical assistance' || staff && service === 'respite' ||
-      (frameworkMemberEvidence(action, true) || observedActivities.test(action)) &&
-        (frameworkTopicsFor(action, service).length || frameworkConcreteAbility.test(action) || frameworkResult.test(action));
+    return /\b(?:respite|skill[- ]building|coaching|mentoring|services?) (?:was|were) (?:provided|delivered|rendered)\b/i.test(action) ||
+      staff === 'instruction' || staff === 'practical assistance' || staff && service === 'respite' ||
+      (frameworkMemberEvidence(action, true) || observedActivities.test(action) || sessionSkillWork.test(action)) &&
+        (service === 'respite' || frameworkTopicsFor(action, service).length || frameworkConcreteAbility.test(action) || frameworkResult.test(action));
   });
-  return delivered ? '' : cancellation;
 }
 
-function frameworkService(sections, service) {
+function frameworkDurationMinutes(value) {
+  const text = value.trim().replace(/^(?:total )?duration\s*[:=]?\s*/i, '').replace(/\s+\(?duration\)?$/i, '')
+    .replace(/\bzero\b/gi, '0').trim().replace(/\.$/, '');
+  if (/^PT(?:0+H)?(?:0+M)?(?:0+S)?$/i.test(text) && text.length > 2) return 0;
+  const clock = /^(\d+):([0-5]\d)(?::([0-5]\d))?$/.exec(text);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]) + Number(clock[3] || 0) / 60;
+  if (/^\d+(?:\.\d+)?$/.test(text)) return Number(text);
+  const unit = /(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b/gi;
+  const parts = [...text.matchAll(unit)];
+  if (!parts.length || text.replace(unit, '').replace(/\band\b|[\s,]/gi, '')) return null;
+  return parts.reduce((minutes, [, number, scale]) => minutes + Number(number) *
+    (/^h/i.test(scale) ? 60 : /^s/i.test(scale) ? 1 / 60 : 1), 0);
+}
+
+function frameworkRecordedTime(time = '', duration = '') {
+  const timers = [];
+  const durations = duration.split('\n').filter(line => line.trim()).map(frameworkDurationMinutes);
+  const timeRows = time.split('\n').map(line => line.trim()).filter(Boolean);
+  const stackedTimes = timeRows.length > 1 && timeRows.every(line => /^(?:\d{1,2}:[0-5]\d|midnight|noon)$/i.test(line));
+  for (const line of timeRows) {
+    const explicit = /\s*[,;]?\s*\(?\bduration\s*[:=]\s*([^)]*)\)?\s*$/i.exec(line);
+    const value = (explicit ? line.slice(0, explicit.index).trim() : line);
+    if (explicit) durations.push(frameworkDurationMinutes(explicit[1]));
+    if (!value) continue;
+    const minutes = stackedTimes ? null : frameworkDurationMinutes(value);
+    if (minutes !== null) durations.push(minutes);
+    else timers.push(value);
+  }
+  const range = shiftRange(timers.join('\n'));
+  const amounts = durations.filter(value => value !== null);
+  const rangeMinutes = range ? range.end - range.start + (range.end < range.start ? 1440 : 0) : null;
+  if (rangeMinutes !== null) amounts.push(rangeMinutes);
+  const hasZero = amounts.includes(0);
+  if (hasZero && amounts.some(value => value > 0) || new Set(durations.filter(value => value !== null)).size > 1) {
+    return { kind: 'conflict', range };
+  }
+  if (timers.length && !range || durations.includes(null) || (time || duration) && !amounts.length) return { kind: 'unclear', range };
+  return { kind: hasZero ? 'zero' : amounts.length ? 'positive' : 'missing', range };
+}
+
+function frameworkCancellation(sections, service, timing) {
+  const sentences = frameworkSentences(sections[service]);
+  const quote = frameworkExcerpt(sentences.filter(line => !['historical', 'planned'].includes(frameworkSource(line)) &&
+    (frameworkNoService.some(pattern => pattern.test(line)) || /^no .*skill/i.test(line) && explicitNone.test(line))));
+  const delivered = frameworkDeliveredService(sentences, service);
+  return { quote, delivered, canceled: Boolean(quote && !delivered && timing.kind === 'zero') };
+}
+
+function frameworkService(sections, service, timing, cancellation) {
   const text = sections[service] ?? '';
   const skill = service !== 'respite';
   const sentences = frameworkSentences(text);
-  const cancellation = frameworkCanceledService(sentences, service);
-  if (cancellation) return [{ title: 'Session status', findings: [{
-    ...frameworkSkip('Service delivery', 'The note documents a canceled session or a session in which no service took place.'),
-    quote: cancellation
+  if (cancellation.canceled) return [{ title: 'Session status', findings: [{
+    ...frameworkSkip('Canceled / No service', 'The note documents why no service took place and records zero service duration.'),
+    quote: cancellation.quote
   }] }];
+  if (cancellation.quote && !cancellation.delivered) {
+    const feedback = timing.kind === 'positive' || timing.kind === 'conflict'
+      ? 'The cancellation statement and the recorded time or duration disagree.'
+      : 'The cancellation is documented. Zero service duration could not be verified.';
+    return [{ title: 'Session status', findings: [{
+      ...frameworkFinding('Service delivery', '', feedback, frameworkQuestion('What service duration and times should be recorded for this session?', cancellation.quote)),
+      quote: cancellation.quote
+    }] }];
+  }
   const overnight = frameworkSleepShift(sections);
   if (skill && ((service !== 'general' && explicitNone.test(text.trim())) || (overnight && missing.test(text.trim())))) {
     return [{ title: 'Skill building', findings: [
@@ -605,7 +717,7 @@ function frameworkSleepShift(sections) {
   const delivered = frameworkSentences(text).filter(line => frameworkSource(line) === 'delivered');
   if (!delivered.some(line => overnightEvidence(line)) || delivered.some(line => observedActivities.test(line))) return false;
   const range = shiftRange(sections.shiftTime);
-  const overnightHours = range && ((range.start >= 21 * 60 && (range.end > range.start || range.end <= 8 * 60)) ||
+  const overnightHours = range && range.start !== range.end && ((range.start >= 21 * 60 && (range.end > range.start || range.end <= 8 * 60)) ||
     (range.start < 6 * 60 && range.end <= 8 * 60));
   return Boolean(overnightHours || delivered.some(line =>
     /\b(?:overnight|slept all night|sleep checks?|bed checks?|safety checks?)\b/i.test(line)));
@@ -613,7 +725,7 @@ function frameworkSleepShift(sections) {
 
 function frameworkServicesForShift(sections, recognized) {
   const services = [...recognized];
-  if (services.includes('respite') && !services.includes('skills') && frameworkSleepShift(sections)) services.push('skills');
+  if (services.includes('respite') && !services.some(service => service === 'skills' || service === 'general') && frameworkSleepShift(sections)) services.push('skills');
   return services;
 }
 
@@ -639,7 +751,7 @@ function frameworkClock(value) {
 }
 
 function frameworkDatedRange(date, value) {
-  const range = shiftRange(value);
+  const { range } = frameworkRecordedTime(value);
   if (!date || !range || range.start === range.end) return null;
   const day = Date.parse(date + 'T00:00:00Z') / 60000;
   return { start: day + range.start, end: day + range.end + (range.end < range.start ? 1440 : 0) };
@@ -753,12 +865,12 @@ function frameworkCompareRecords(records, locations = []) {
   return comparisons;
 }
 
-function frameworkIntegrity(sections) {
+function frameworkIntegrity(sections, entries, shiftTiming) {
   const content = [];
   const administrative = [];
   const respite = frameworkNormalized(sections.respite);
   const skill = frameworkNormalized(sections.skills ?? sections.general);
-  if (respite.length >= 25 && skill.length >= 25 && respite === skill) {
+  if (respite.length >= 25 && skill.length >= 25 && respite === skill && !entries.some(entry => entry.cancellation.canceled)) {
     content.push(frameworkFinding('Duplicate service narratives', '', 'The respite and skill-building sections contain the same narrative.',
       'Which details describe respite and which describe targeted skill practice during this shift?'));
   }
@@ -790,17 +902,28 @@ function frameworkIntegrity(sections) {
     administrative.push(frameworkFinding('Service date', '', 'The service date is empty, inconsistent, or could not be validated.',
       'What date of service should appear on this note?'));
   }
-  if (Object.hasOwn(sections, 'shiftTime') && !shiftRange(sections.shiftTime)) {
+  const inheritedCancellationReview = entries.some(entry => entry.timing.inherited && entry.cancellation.quote && !entry.cancellation.delivered);
+  const badShiftTiming = ['unclear', 'conflict'].includes(shiftTiming.kind) || shiftTiming.kind === 'missing' &&
+    (Object.hasOwn(sections, 'shiftTime') || Object.hasOwn(sections, 'shiftDuration'));
+  const shiftConflictsWithDeliveredService = shiftTiming.kind === 'zero' && entries.some(entry =>
+    entry.timing.inherited ? !entry.cancellation.canceled && !entry.cancellation.quote : entry.timing.kind === 'positive');
+  if (badShiftTiming && !inheritedCancellationReview || shiftConflictsWithDeliveredService) {
     administrative.push(frameworkFinding('Shift time', '', 'The shift start and end times are missing, inconsistent, or unclear.',
-      'What were the recorded start and end times for this shift?'));
+      shiftConflictsWithDeliveredService ? 'The recorded shift duration is zero. What time was worked, or what explains the zero duration?' :
+        'What were the recorded start and end times or duration for this shift?'));
   }
-  if (sections.skillTime) {
-    const shift = shiftRange(sections.shiftTime);
-    const skillRange = shiftRange(sections.skillTime);
-    if (!skillRange || (shift && shift.end >= shift.start && skillRange.end >= skillRange.start &&
-        (skillRange.start < shift.start || skillRange.end > shift.end))) {
-      administrative.push(frameworkFinding('Skill-building time', '', 'The recorded skill-building time is unclear or falls outside the recorded shift.',
-        'What skill-building start and end times belong to this shift?'));
+  for (const { service, timing, cancellation } of entries) {
+    if (timing.inherited || !timing.specific || cancellation.canceled || cancellation.quote && !cancellation.delivered) continue;
+    const shift = shiftTiming.range;
+    const span = timing.range;
+    const outsideShift = service !== 'respite' && shift && span && shiftTiming.kind === 'positive' && timing.kind === 'positive' &&
+      shift.end >= shift.start && span.end >= span.start && (span.start < shift.start || span.end > shift.end);
+    if (outsideShift || ['unclear', 'conflict', 'zero'].includes(timing.kind)) {
+      const label = { respite: 'Respite time', skills: 'Skill-building time', general: 'Skill-building time' }[service];
+      const feedback = timing.kind === 'zero' ? 'The service has zero recorded duration without a supported cancellation.' :
+        'The recorded service time is unclear, inconsistent, or falls outside the recorded shift.';
+      administrative.push(frameworkFinding(label, '', feedback,
+        'What start and end times or duration should be recorded for this service?'));
     }
   }
   const date = frameworkRecordDate(sections);
@@ -833,8 +956,24 @@ function frameworkIntegrity(sections) {
 }
 
 function auditFunctionalRecord(sections, services, comparison) {
-  const results = [...services].map(service => ({ service, groups: frameworkService(sections, service) }));
-  const { content, administrative } = frameworkIntegrity(sections);
+  const shiftTiming = frameworkRecordedTime(sections.shiftTime, sections.shiftDuration);
+  // The overnight rule can add a skill check even when there is no recorded skill service.
+  const recorded = [...services].filter(service => Object.hasOwn(sections, service));
+  const entries = [...services].map(service => {
+    const prefix = service === 'respite' ? 'respite' : 'skill';
+    const specific = Object.hasOwn(sections, prefix + 'Time') || Object.hasOwn(sections, prefix + 'Duration');
+    let timing = { kind: 'missing', specific };
+    if (specific) {
+      timing = { ...frameworkRecordedTime(sections[prefix + 'Time'], sections[prefix + 'Duration']), specific };
+      if (recorded.length === 1 && (timing.kind === 'zero' && ['positive', 'conflict'].includes(shiftTiming.kind) ||
+          timing.kind === 'positive' && shiftTiming.kind === 'zero')) timing.kind = 'conflict';
+    } else if (recorded.includes(service) && (recorded.length === 1 || shiftTiming.kind === 'zero')) {
+      timing = { ...shiftTiming, inherited: true };
+    }
+    return { service, timing, cancellation: frameworkCancellation(sections, service, timing) };
+  });
+  const results = entries.map(({ service, timing, cancellation }) => ({ service, groups: frameworkService(sections, service, timing, cancellation) }));
+  const { content, administrative } = frameworkIntegrity(sections, entries, shiftTiming);
   if (comparison) {
     content.push(...comparison.content);
     administrative.push(...comparison.administrative);

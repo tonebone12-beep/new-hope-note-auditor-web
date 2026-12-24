@@ -171,8 +171,13 @@
       ['member', /^(?:Member Name|Member)(?=\s*:|\t|$)/i],
       ['serviceDate', /^(?:Date of Shift|Service Date|Date of Service)(?=\s*:|\t|$)/i],
       ['shiftTime', /^(?:Time of Shift|Actual Service Time|Shift Time|Service Time)(?=\s*:|\t|$)/i],
-      ['respiteTime', /^(?:Respite Time|Respite Service Time|S5150 Time)(?=\s*:|\t|$)/i],
-      ['skillTime', /^Skill[ -]Building Time(?=\s*:|\t|$)/i],
+      ['shiftStart', /^(?:Start Time|Service Start Time|Shift Start Time)(?=\s*:|\t|$)/i],
+      ['shiftEnd', /^(?:End Time|Service End Time|Shift End Time)(?=\s*:|\t|$)/i],
+      ['respiteTime', /^(?:Respite Time|Respite Service Time|S515[01] Time)(?=\s*:|\t|$)/i],
+      ['skillTime', /^(?:Skill[ -]Building(?: Service)?|H2014) Time(?=\s*:|\t|$)/i],
+      ['shiftDuration', /^(?:(?:(?:Total )?Service|Shift|Total|Session|Visit) )?Duration(?:\s*\((?:minutes?|mins?|hours?|hrs?)\))?(?=\s*:|\t|$)/i],
+      ['respiteDuration', /^(?:Respite(?: Service)?|S515[01]) Duration(?=\s*:|\t|$)/i],
+      ['skillDuration', /^(?:Skill[ -]Building(?: Service)?|H2014) Duration(?=\s*:|\t|$)/i],
       ['goals', /^(?:Treatment Goals Reviewed per CFT|Treatment Goals|Goals Reviewed|Written Goals|Authorized Goals?|Service Plan (?:Goals?|Objectives?))(?=\s*:|\t|$)/i],
       ['progress', /^(?:Is Member Making Progress Towards Treatment Goals|Progress Toward Goals|Progress or Continued Need|Progress)(?=\s*:|\t|$)/i],
       ['guardian', /^(?:Please Explain the Update Provided to Guardian or Designated Adult|Guardian or Designated Adult Update|Guardian \/ Designated Adult Update|Guardian Update|Guardian Communication)(?=\s*:|\t|$)/i],
@@ -248,6 +253,8 @@
 
     const skillActivityHeading = /^(?:Independent Living Skills|Positive Peer Interaction|Social Skills|(?:Skill(?: Building Activity)?|Activity)\s*#?\d+)\s*(?:[-–—�:]|\t)\s*(\S.*)$/i;
     const otherActivityHeading = /^\p{Lu}[\p{L}\p{M}\p{N} &'’/()]{0,55}\s+[-–—]\s+(\S.*)$/u;
+    const laundryActivityHeading = /^(laundry(?: routine| skills| practice)?|(?:washer|washing machine) loading|loading (?:the )?(?:washer|washing machine)|choosing (?:the )?(?:washer settings|wash cycle)|transferring laundry|folding (?:laundry|clothes|towels)|putting away laundry)\s*:?$/i;
+    const numberedActivityHeading = /^(?:skill(?: building activity)?|activity)\s*#?\d+\b/i;
     const skillDetailHeading = /^(?:target skill|staff (?:support|intervention|teaching)|support level|prompt(?:ing)? level|practice activity)\s*[:–—-]/i;
     const skillParagraphOpening = /^(?:the )?(?:member|youth|client|he|she|they)\s+(?:(?:also|next|then)\s+)?(?:participated in|engaged in|practiced|worked on)\s+(.+)/i;
     const newSkillParagraph = /^(?:the )?(?:member|youth|client|he|she|they)\s+(?:(?:(?:also|next|then)\s+)?(?:participated in|engaged in)|(?:also|next|then)\s+(?:practiced|worked on))\b/i;
@@ -256,13 +263,18 @@
       return skillDetailHeading.test(line) || [...(line + '\n').matchAll(skillReactionLabel)].some(match => match.index === 0);
     }
 
+    function activityHeading(line) {
+      if (skillDetailLine(line)) return '';
+      return (skillActivityHeading.exec(line) || otherActivityHeading.exec(line) || laundryActivityHeading.exec(line))?.[1]?.trim() || '';
+    }
+
     function joinPastedLines(text, inferSkillParagraphs = false) {
       const listItem = /^(?:[-*•▪◦]|\d+[.)])\s+/;
       const lines = text.split(/\r\n?|\n/).map(line => line.trim());
       const structure = lines.map(line => {
         const heading = noteHeading(line);
         const reaction = [...(line + '\n').matchAll(skillReactionLabel)].find(match => match.index === 0);
-        const activityTitle = (skillActivityHeading.test(line) || otherActivityHeading.test(line)) && !skillDetailLine(line);
+        const activityTitle = Boolean(activityHeading(line));
         const standalone = skillTimeRow(line) || activityTitle ||
           Boolean(heading && !line.replace(heading[1], '').replace(/^:\s*/, '').trim()) ||
           reaction?.[0].trim() === line;
@@ -297,15 +309,36 @@
     function splitNote(text) {
       const sections = new Map();
       let current = 'preamble';
+      const add = (key, value) => {
+        if (!sections.has(key)) sections.set(key, []);
+        if (value) sections.get(key).push(value);
+      };
       for (const line of text.split(/\r?\n/)) {
         const clean = line.trim();
         const heading = noteHeading(clean);
-        if (current === 'skills' && heading?.[0] === 'skillTime' && !sections.get('skills')?.length) continue;
-        if (heading) current = heading[0];
+        const key = heading?.[0];
         const value = heading ? clean.replace(heading[1], '').replace(/^\s*:\s*|^\s+/, '') : clean;
-        if (!sections.has(current)) sections.set(current, []);
-        if (value && !(current === 'skills' && skillTimeRow(value))) sections.get(current).push(value);
-        else if (!clean && ['skills', 'general', 'preamble'].includes(current) && sections.get(current).at(-1)) sections.get(current).push('');
+        if (key === 'shiftStart' || key === 'shiftEnd') {
+          if (current === 'skills' && !sections.get('skills')?.length) add('skillTime', clean);
+          else if (current === 'respite' && !sections.get('respite')?.length) add('respiteTime', clean);
+          else {
+            current = 'shiftTime';
+            add(current, clean);
+          }
+          continue;
+        }
+        if (current === 'skills' && !sections.get('skills')?.length && (key === 'skillTime' || !heading && skillTimeRow(value))) {
+          add('skillTime', value);
+          continue;
+        }
+        if (!sections.get(current)?.length && (key === 'shiftDuration' && ['respite', 'skills', 'general'].includes(current) ||
+            key === 'skillDuration' && ['skills', 'general'].includes(current))) {
+          add(current === 'respite' ? 'respiteDuration' : 'skillDuration', value);
+          continue;
+        }
+        if (heading) current = key;
+        add(current, value);
+        if (!clean && ['skills', 'general', 'preamble'].includes(current) && sections.get(current).at(-1)) sections.get(current).push('');
       }
       return Object.fromEntries([...sections].map(([name, lines]) => [name, lines.join('\n')]));
     }
@@ -336,10 +369,11 @@
       });
       if (minutes.some(value => !Number.isFinite(value))) return null;
       const [start, reportedEnd] = minutes;
-      const end = reportedEnd === 0 ? 24 * 60 : reportedEnd;
+      const endOfRange = value => value === 0 && start !== 0 ? 24 * 60 : value;
+      const end = endOfRange(reportedEnd);
       for (let index = 2; index < minutes.length; index += 2) {
         // The same shift header can repeat on continuation pages.
-        if (minutes[index] !== start || (minutes[index + 1] || 24 * 60) !== end) return null;
+        if (minutes[index] !== start || endOfRange(minutes[index + 1]) !== end) return null;
       }
       return { start, end };
     }
@@ -366,7 +400,13 @@
           continue;
         }
         const detail = skillDetailLine(line);
-        const title = !detail && (skillActivityHeading.exec(line) || otherActivityHeading.exec(line));
+        const title = activityHeading(line);
+        if (title && /^laundry(?: routine| skills| practice)?$/i.test(topic) &&
+            (!numberedActivityHeading.test(line) || !lines.some(Boolean) && !numberedActivityHeading.test(heading)) &&
+            frameworkTopicsFor(title, 'skills').some(candidate => frameworkLaundryStep.test(candidate))) {
+          separated = false;
+          continue;
+        }
         if ((title || (separated && !heading && !detail)) && (heading || lines.length)) {
           entries.push({ heading, topic, text: lines.join('\n') });
           lines = [];
@@ -375,7 +415,7 @@
         }
         if (title) {
           heading = line;
-          topic = title[1].trim();
+          topic = title;
         } else {
           if (heading && separated) lines.push('');
           lines.push(line);

@@ -32,7 +32,8 @@
     return '';
   }
 
-  const noteHeaderFields = ['member', 'serviceDate', 'shiftTime', 'respiteTime', 'skillTime', 'staffName', 'signature', 'signedDate', 'signedTime', 'approvalDate', 'approvalReviewer', 'goals', 'progress'];
+  const noteHeaderFields = ['member', 'serviceDate', 'shiftTime', 'shiftStart', 'shiftEnd', 'respiteTime', 'skillTime',
+    'shiftDuration', 'respiteDuration', 'skillDuration', 'staffName', 'signature', 'signedDate', 'signedTime', 'approvalDate', 'approvalReviewer', 'goals', 'progress'];
 
   function textRows(fragments) {
     const rows = [];
@@ -201,8 +202,11 @@
       if (!right) continue;
       let body = fragments.filter(fragment => !consumed.has(fragment) && insideCell(fragment, right));
       let rows = textRows(body);
+      const isSkillDuration = row => ['shiftDuration', 'skillDuration'].includes(headingKey(row.text));
+      const isSkillTiming = row => skillTimeRow(row.text) || isSkillDuration(row);
       const skillTimes = skill ? rows.filter(row => skillTimeRow(row.text)).map(row => row.text) : [];
-      if (skill && rows.length && rows.every(row => skillTimeRow(row.text))) {
+      const skillDurations = skill ? rows.filter(isSkillDuration).map(row => row.text.replace(noteHeading(row.text)[1], '').replace(/^[:\s]+/, '')) : [];
+      if (skill && rows.length && rows.every(isSkillTiming)) {
         for (const fragment of body) consumed.add(fragment);
         const narrative = skillNarrativeCell(right, left, adjacent, cells);
         if (narrative) {
@@ -214,13 +218,14 @@
       consumed.add(label);
       for (const fragment of body) consumed.add(fragment);
       // Emit the labeled field ahead of its contents even when the label is vertically centered.
-      const narrativeRows = skill ? rows.filter(row => !skillTimeRow(row.text)) : rows;
+      const narrativeRows = skill ? rows.filter(row => !isSkillTiming(row)) : rows;
       const labelRow = { y: right.top + 0.1, x: label.x, text: label.text };
       if (headerField) {
         labelRow.text = label.text.replace(/:$/, '') + ': ' + narrativeRows.map(row => row.text).join(' ');
         fields.push(labelRow);
       } else {
         if (skillTimes.length) fields.push({ y: labelRow.y + 0.1, x: label.x, text: 'Skill Building Time: ' + skillTimes.join(' ') });
+        for (const value of skillDurations) fields.push({ y: labelRow.y + 0.05, x: label.x, text: 'Skill Building Duration: ' + value });
         fields.push(labelRow);
         for (const [index, row] of narrativeRows.entries()) {
           const previous = narrativeRows[index - 1];
@@ -376,10 +381,30 @@
       /^New Hope of Arizona(?:,?\s+Inc\.?)?(?:\s+(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)[ ,]+)?(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}(?:\s+\d{1,2}:\d{2}\s*[AP]M)?)?$/i.test(line);
   }
 
+  function nonNarrativePage(lines) {
+    const displayName = /^\p{Lu}[\p{L}'’.*-]+(?:[ ,]+\p{Lu}[\p{L}'’.*-]+){1,6}$/u;
+    const indexHeading = /^(?:Report Index|Index of (?:Notes|Members)|Table of Contents|Included Members(?:\s+Progress Notes)?|Members Included in This Report)\s*:?$/i;
+    const columns = /^(?:(?:member name|staff name|date of (?:service|shift)|service date|report date|page(?: no\.?| number)?|note (?:type|id)|report type)\s*)+$/i;
+    const indexRow = line => {
+      const cells = line.split(/\t+|\s*\.{2,}\s*/).map(cell => cell.trim()).filter(Boolean);
+      const rowName = /^(.+?)(?:\s+(?:page\s+)?\d+)$/i.exec(line)?.[1];
+      return cells.every(cell => displayName.test(cell) || frameworkDateKey(cell) || /^(?:page\s+)?\d+$/i.test(cell) || columns.test(cell)) ||
+        Boolean(rowName && displayName.test(rowName)) ||
+        /^(?:total\s+(?:members|notes|pages)\s*:?\s*\d+|(?:member|member name)\s*:\s*[\p{Lu}][\p{L}'’. *,\-]+)$/iu.test(line);
+    };
+    const text = lines.map(line => line.trim()).filter(Boolean);
+    if (text.some(line => indexHeading.test(line)) && text.every(line => indexHeading.test(line) || indexRow(line))) return 'Report index';
+    const approvalFields = ['approvalDate', 'approvalReviewer', 'signature', 'signedDate', 'signedTime', 'staffName', 'member', 'serviceDate'];
+    const approvalPage = text.some(line => ['approvalDate', 'approvalReviewer'].includes(headingKey(line))) && text.every(line =>
+      approvalFields.includes(headingKey(line)) || /^End audited field:/i.test(line) || /^Note (?:ID|number|#):|^(?:Record|Report) ID:/i.test(line) ||
+      displayName.test(line) || frameworkDateKey(line) || /^(?:behavioral health (?:paraprofessional|technician|professional)|program supervisor|supervisor|electronically signed)$/i.test(line));
+    return approvalPage ? 'Approval only' : '';
+  }
+
   function collectNotes(pages) {
     const notes = [];
     const coverage = [];
-    const coverPages = new Set();
+    const nonNarrativePages = [];
     const continuedHeading = { respite: 'Respite summary:', skills: 'Skill Building Activities:', general: 'General Summary:',
       goals: 'Goals Reviewed:', progress: 'Progress Toward Goals:', guardian: 'Guardian Update:', signature: 'Staff Signature:',
       signedDate: 'Date Signed:', signedTime: 'Time Signed:', approvalDate: 'Approval Date:', approvalReviewer: 'Approval Reviewer:' };
@@ -416,13 +441,21 @@
       const footer = resolveFooter(page.footer, note.footer);
       let relation = footerRelation(note.footer, footer);
       const finishedNumbering = note.footer?.kind === 'page' && note.footer.total === note.footer.index;
-      if (relation === 'new' || finishedNumbering) finishNote();
       const generalType = page.lines.map(generalNoteType).find(Boolean);
       const generalPage = generalType || page.lines.some(line => serviceKey(line) === 'general') ||
         (relation === 'continuation' && note.services.has('general'));
       let lines = page.lines.filter(line => !generalNoteType(line) && !isPageBoilerplate(line) &&
         !(generalPage && /^(?:H2014|S515[01])$/i.test(line)));
       lines = separateApprovalDate(lines);
+      const nonNarrative = nonNarrativePage(lines);
+      if (nonNarrative) {
+        nonNarrativePages.push({ page: page.number, type: nonNarrative });
+        if (nonNarrative === 'Report index') continue;
+        const sameId = lines.map(noteIdentity).some(identity => identity?.key === 'id' && note.id && note.id === identity.value);
+        if (!note.services.size || relation !== 'continuation' && !sameId) continue;
+        if (sameId) relation = 'continuation';
+      }
+      if (relation === 'new' || finishedNumbering) finishNote();
       if (generalType && relation !== 'continuation' && lines.some(line => headingKey(line) === 'member') && note.services.size) {
         finishNote();
       }
@@ -445,12 +478,18 @@
         finishNote();
         relation = 'new';
       }
-      const coverHeading = /^(?:Included Members(?:\s+Progress Notes)?|Members Included in This Report)$/i;
-      if (relation !== 'continuation' && lines.some(line => coverHeading.test(line.trim())) &&
-          lines.every(line => !line.trim() || coverHeading.test(line.trim()) ||
-            /^(?:\p{Lu}[\p{L}'’-]+(?:[ ,]+\p{Lu}[\p{L}'’-]+){1,4}|\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4})$/u.test(line.trim()))) {
-        finishNote();
-        coverPages.add(page.number);
+      if (nonNarrative === 'Approval only') {
+        if (relation !== 'continuation') continue;
+        const priorField = note.openField;
+        appendLine('End audited field:', page.number);
+        const adminFields = { signature: 'Staff Signature', signedDate: 'Date Signed', signedTime: 'Time Signed',
+          approvalDate: 'Approval Date', approvalReviewer: 'Approval Reviewer' };
+        for (const [key, label] of Object.entries(adminFields)) {
+          const value = incomingFields[key];
+          if (value && value !== previousFields[key]) appendLine(label + ': ' + value, page.number);
+        }
+        note.openField = priorField;
+        rememberFooter(footer, page.number);
         continue;
       }
       const firstIdentity = noteIdentity(lines[0] ?? '');
@@ -537,12 +576,12 @@
       rememberFooter(footer, page.number);
     }
     finishNote();
-    const accounted = new Set([...coverPages, ...notes.flatMap(record => [...record.pages]), ...coverage.flatMap(issue => issue.pages)]);
+    const accounted = new Set([...nonNarrativePages.map(entry => entry.page), ...notes.flatMap(record => [...record.pages]), ...coverage.flatMap(issue => issue.pages)]);
     for (const page of pages) {
       if (!page.problem && !accounted.has(page.number)) coverage.push({ pages: [page.number],
         reason: 'Readable text was not assigned to an audited record. Check this page against the original PDF.' });
     }
-    return { notes, coverage };
+    return { notes, coverage, nonNarrativePages };
   }
 
   function auditNotes(notes) {
@@ -558,8 +597,8 @@
     for (const [index, note] of notes.entries()) {
       const sections = sectionsByNote[index];
       const pages = [...note.pages];
-      const general = note.services.has('general');
-      const services = frameworkServicesForShift(sections, general ? ['general'] : note.services);
+      const services = frameworkServicesForShift(sections, note.services.has('general')
+        ? [...note.services].filter(service => service !== 'skills') : note.services);
       for (const { service, groups } of auditFunctionalRecord(sections, services, comparisons[index])) {
         if (!['integrity', 'administrative'].includes(service)) checked += 1;
         const result = {
@@ -630,7 +669,7 @@
     return { count: notes.size, days: [...days.values()] };
   }
 
-  function memoReport(fileName, pages, audit, coverage) {
+  function memoReport(fileName, pages, audit, coverage, nonNarrativePages = []) {
     const unreadable = pages.filter(page => page.problem);
     const supervisor = entry => entry.service === 'administrative' || entry.service === 'integrity';
     const narrativeIssues = audit.exceptions.filter(entry => !supervisor(entry));
@@ -650,6 +689,8 @@
       allDays: groupMemoNotes(audit.records.filter(entry => !supervisor(entry))).days,
       supervisorDays: supervisorIssues.days,
       coverage: [
+        ...(nonNarrativePages.length ? [{ title: 'Accounted-for non-narrative pages',
+          items: nonNarrativePages.map(entry => pageLabel([entry.page]) + ': ' + entry.type) }] : []),
         { title: 'Unreadable pages', items: unreadable.map(page => pageLabel([page.number]) + ': ' + page.problem) },
         { title: 'Other coverage to verify', items: coverage.map(issue => pageLabel(issue.pages) + ': ' + issue.reason) }
       ]
@@ -799,9 +840,9 @@
     status.textContent = 'Opening PDF…';
     try {
       const pages = await readPages(file);
-      const { notes, coverage } = collectNotes(pages);
+      const { notes, coverage, nonNarrativePages } = collectNotes(pages);
       const audit = auditNotes(notes);
-      const report = memoReport(file.name, pages, audit, coverage);
+      const report = memoReport(file.name, pages, audit, coverage, nonNarrativePages);
       memo.value = memoText(report);
       renderMemo(report);
       result.hidden = false;

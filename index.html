@@ -180,6 +180,8 @@
       ['signature', /^(?:Staff Signature|Electronic Signature|Signature|Signed by)(?=\s*:|\t|$)/i],
       ['signedDate', /^(?:Date Signed|Signed Date|Signature Date|Signature Timestamp|Signed At|Date and Time Signed)(?=\s*:|\t|$)/i],
       ['signedTime', /^(?:Time Signed|Signed Time|Signature Time)(?=\s*:|\t|$)/i],
+      ['approvalDate', /^Approval Date(?=\s*:|\t|$)/i],
+      ['approvalReviewer', /^(?:Approval reviewer|Approved By|Reviewed By|(?:Supervisor|Reviewer|Approval) Signature)(?=\s*:|\t|$)/i],
       ['metadata', /^(?:End audited field|Note (?:ID|number|#)|Report ID|Record ID|Diagnosis Codes?|Location|Report Type|Treatment Plan Goals and Crisis Plan[^:\t]*)(?=\s*:|\t|$)/i]
     ];
     const explicitNone = /^(?:(?:no(?: targeted)? skill(?:[ -]building| practice)?(?: activities| interventions?)?(?: was| were)? (?:occurred|provided|recorded|documented))|no (?:targeted )?skill(?:[ -]building| practice)(?: activities)?(?: this shift| at this time)?|not applicable|n\/a|none)[.!]?$/i;
@@ -244,7 +246,7 @@
       return headings.find(([, pattern]) => pattern.test(line));
     }
 
-    const skillActivityHeading = /^(?:Independent Living Skills|Positive Peer Interaction|Social Skills|Skill\s*#?\d+)\s*(?:[-–—�:]|\t)\s*(\S.*)$/i;
+    const skillActivityHeading = /^(?:Independent Living Skills|Positive Peer Interaction|Social Skills|(?:Skill(?: Building Activity)?|Activity)\s*#?\d+)\s*(?:[-–—�:]|\t)\s*(\S.*)$/i;
     const otherActivityHeading = /^\p{Lu}[\p{L}\p{M}\p{N} &'’/()]{0,55}\s+[-–—]\s+(\S.*)$/u;
     const skillDetailHeading = /^(?:target skill|staff (?:support|intervention|teaching)|support level|prompt(?:ing)? level|practice activity)\s*[:–—-]/i;
     const skillParagraphOpening = /^(?:the )?(?:member|youth|client|he|she|they)\s+(?:(?:also|next|then)\s+)?(?:participated in|engaged in|practiced|worked on)\s+(.+)/i;
@@ -365,7 +367,7 @@
         }
         const detail = skillDetailLine(line);
         const title = !detail && (skillActivityHeading.exec(line) || otherActivityHeading.exec(line));
-        if ((title || (separated && !detail)) && (heading || lines.length)) {
+        if ((title || (separated && !heading && !detail)) && (heading || lines.length)) {
           entries.push({ heading, topic, text: lines.join('\n') });
           lines = [];
           heading = '';
@@ -375,6 +377,7 @@
           heading = line;
           topic = title[1].trim();
         } else {
+          if (heading && separated) lines.push('');
           lines.push(line);
         }
         separated = false;

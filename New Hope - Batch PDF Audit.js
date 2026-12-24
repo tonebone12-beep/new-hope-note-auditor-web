@@ -32,7 +32,7 @@
     return '';
   }
 
-  const noteHeaderFields = ['member', 'serviceDate', 'shiftTime', 'respiteTime', 'skillTime', 'staffName', 'signature', 'signedDate', 'signedTime', 'goals', 'progress'];
+  const noteHeaderFields = ['member', 'serviceDate', 'shiftTime', 'respiteTime', 'skillTime', 'staffName', 'signature', 'signedDate', 'signedTime', 'approvalDate', 'approvalReviewer', 'goals', 'progress'];
 
   function textRows(fragments) {
     const rows = [];
@@ -321,10 +321,68 @@
     return '';
   }
 
+  function continuationHeaders(lines, previousLines) {
+    const previous = splitNote(previousLines.join('\n'));
+    const recorded = new Set(previousLines.map(frameworkNormalized));
+    const timeFields = ['shiftTime', 'respiteTime', 'skillTime'];
+    const newHeaders = [];
+    let start = 0;
+    while (start < lines.length) {
+      const line = lines[start];
+      if (!line.trim()) {
+        start += 1;
+        continue;
+      }
+      const key = headingKey(line);
+      if (!['metadata', 'member', 'serviceDate', 'staffName', ...timeFields].includes(key)) break;
+      start += 1;
+      if (/^End audited field:/i.test(line)) continue;
+      const following = lines[start]?.trim();
+      const inline = splitNote(line)[key]?.trim();
+      const before = previous[key]?.split('\n')[0]?.trim();
+      const nextIsValue = !inline && following && (frameworkNormalized(following) === frameworkNormalized(before) ||
+        key === 'serviceDate' && frameworkDateKey(following) || timeFields.includes(key) && shiftRange(following));
+      if (nextIsValue) start += 1;
+      const value = inline || (nextIsValue ? following : '');
+      const duplicate = key === 'metadata' ? recorded.has(frameworkNormalized(line)) :
+        Boolean(before && frameworkNormalized(before) === frameworkNormalized(value));
+      if (!duplicate && (value || key === 'metadata')) newHeaders.push(nextIsValue ? line.replace(/:?\s*$/, ': ') + following : line);
+    }
+    return { start, newHeaders };
+  }
+
+  function separateApprovalDate(lines) {
+    const normalized = [];
+    for (const line of lines) {
+      const approval = /^(?:(?:[^\t]+)\t+)?Approval Date(?:\s*:\s*|\t+|$)(.*)$/i.exec(line);
+      if (!approval) {
+        normalized.push(line);
+        continue;
+      }
+      const previous = normalized.at(-1)?.split(/\t+/).at(-1);
+      const dateAbove = !approval[1] && previous && frameworkDateKey(previous);
+      if (dateAbove) {
+        const row = normalized.pop();
+        const other = row.slice(0, -previous.length).trim();
+        if (other) normalized.push('Approval reviewer: ' + other);
+      }
+      normalized.push('Approval Date: ' + (approval[1] || (dateAbove ? previous : '')));
+    }
+    return normalized;
+  }
+
+  function isPageBoilerplate(line) {
+    return /^(?:page\s+\d+(?:\s+of\s+\d+)?|\d+\s*\/\s*\d+|MMIC\s*\/\s*RBHA(?:\s+(?:H2014|S515[01]))*|Respite (?:Report Notes?|Progress Notes?))$/i.test(line) ||
+      /^New Hope of Arizona(?:,?\s+Inc\.?)?(?:\s+(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)[ ,]+)?(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}(?:\s+\d{1,2}:\d{2}\s*[AP]M)?)?$/i.test(line);
+  }
+
   function collectNotes(pages) {
     const notes = [];
     const coverage = [];
-    const continuedHeading = { respite: 'Respite summary:', skills: 'Skill Building Activities:', general: 'General Summary:' };
+    const coverPages = new Set();
+    const continuedHeading = { respite: 'Respite summary:', skills: 'Skill Building Activities:', general: 'General Summary:',
+      goals: 'Goals Reviewed:', progress: 'Progress Toward Goals:', guardian: 'Guardian Update:', signature: 'Staff Signature:',
+      signedDate: 'Date Signed:', signedTime: 'Time Signed:', approvalDate: 'Approval Date:', approvalReviewer: 'Approval Reviewer:' };
     const createNote = () => ({
       lines: [], pages: new Set(), services: new Set(), id: '', member: '',
       openField: '', footer: null, generalType: ''
@@ -362,15 +420,11 @@
       const generalType = page.lines.map(generalNoteType).find(Boolean);
       const generalPage = generalType || page.lines.some(line => serviceKey(line) === 'general') ||
         (relation === 'continuation' && note.services.has('general'));
-      let lines = page.lines.filter(line => !generalNoteType(line) &&
-        !(generalPage && /^(?:H2014|S515[01])$/i.test(line)) &&
-        !/^(?:page\s+\d+(?:\s+of\s+\d+)?|\d+\s*\/\s*\d+|MMIC\s*\/\s*RBHA|Respite Report Note)$/i.test(line));
-      if (generalType) {
-        const header = lines.findIndex(line => headingKey(line) === 'member');
-        if (header >= 0) {
-          lines = lines.slice(header);
-          if (relation !== 'continuation' && note.services.size) finishNote();
-        }
+      let lines = page.lines.filter(line => !generalNoteType(line) && !isPageBoilerplate(line) &&
+        !(generalPage && /^(?:H2014|S515[01])$/i.test(line)));
+      lines = separateApprovalDate(lines);
+      if (generalType && relation !== 'continuation' && lines.some(line => headingKey(line) === 'member') && note.services.size) {
+        finishNote();
       }
       const previousFields = splitNote(note.lines.join('\n'));
       const incomingFields = splitNote(lines.join('\n'));
@@ -391,49 +445,38 @@
         finishNote();
         relation = 'new';
       }
-      if (!lines.some(line => serviceKey(line) || noteIdentity(line)) &&
-          lines.some(line => /^Included Members(?:\s+Progress Notes)?$|^Members Included in This Report$/i.test(line.replace(/\s+/g, ' ').trim())) &&
-          lines.some(line => /Progress Notes|Members Included in This Report/i.test(line))) {
+      const coverHeading = /^(?:Included Members(?:\s+Progress Notes)?|Members Included in This Report)$/i;
+      if (relation !== 'continuation' && lines.some(line => coverHeading.test(line.trim())) &&
+          lines.every(line => !line.trim() || coverHeading.test(line.trim()) ||
+            /^(?:\p{Lu}[\p{L}'’-]+(?:[ ,]+\p{Lu}[\p{L}'’-]+){1,4}|\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4})$/u.test(line.trim()))) {
         finishNote();
-        continue;
-      }
-      if (!lines.some(line => serviceKey(line) || noteIdentity(line)) &&
-          (generalType || lines.some(line => /^Respite\s+Progress\s+Notes$/i.test(line))) &&
-          lines.some(line => /\bApproval Date\b/i.test(line))) {
-        finishNote();
+        coverPages.add(page.number);
         continue;
       }
       const firstIdentity = noteIdentity(lines[0] ?? '');
       const matchesCurrent = Boolean(firstIdentity && note[firstIdentity.key] === firstIdentity.value);
       const linkedByFooter = relation === 'continuation' && (!firstIdentity || matchesCurrent || !note[firstIdentity.key]);
       const matchesId = firstIdentity?.key === 'id' && matchesCurrent;
-      let start = matchesCurrent && (matchesId || linkedByFooter) ? 1 : 0;
-      // A repeated identifier may be followed by other running form headers.
+      const priorField = note.openField;
+      let start = 0;
       if (matchesId || linkedByFooter) {
-        while (start < lines.length && ['metadata', 'member', 'serviceDate', 'shiftTime', 'staffName'].includes(headingKey(lines[start]))) {
-          const line = lines[start];
+        const header = continuationHeaders(lines, note.lines);
+        start = header.start;
+        for (const line of header.newHeaders) {
           const identity = noteIdentity(line);
-          if (identity && note[identity.key] && note[identity.key] !== identity.value) break;
           if (identity) note[identity.key] = identity.value;
-          if (headingKey(line) === 'shiftTime' || headingKey(line) === 'serviceDate') {
-            note.lines.push(line);
-            if (headingKey(line) === 'shiftTime' && (/[:\t]\s*$/.test(line) || !/[:\t]/.test(line))) {
-              const value = lines[start + 1];
-              if (value && shiftRange(value)) note.lines.push(lines[++start]);
-            }
-          }
-          start += 1;
+          appendLine(line, page.number);
         }
       }
       if (relation === 'unlinked' && !matchesCurrent) {
         coverage.push({ pages: [page.number], reason: 'The bottom-left page number indicates a continuation, but its prior submission could not be linked.' });
         finishNote();
       }
-      const canContinue = note.openField && (linkedByFooter ||
+      const canContinue = priorField && (linkedByFooter ||
         (firstIdentity?.key === 'id' && matchesCurrent));
       if (canContinue && start < lines.length && !headingKey(lines[start]) && !noteIdentity(lines[start])) {
         // Reopen the field after a bordered box ended at the prior page edge.
-        note.lines.push(continuedHeading[note.openField]);
+        appendLine(continuedHeading[priorField], page.number);
         while (start < lines.length && !headingKey(lines[start]) && !noteIdentity(lines[start])) {
           appendLine(lines[start], page.number, '');
           start += 1;
@@ -446,6 +489,10 @@
       }
 
       const remaining = lines.slice(start);
+      if (linkedByFooter && !canContinue && remaining[0]?.trim() && !headingKey(remaining[0]) && !noteIdentity(remaining[0])) {
+        coverage.push({ pages: [page.number], reason: 'The linked page includes text before any recognizable field. Verify which section it belongs to.' });
+        appendLine('End audited field:', page.number);
+      }
       const identities = remaining.map(noteIdentity).filter(Boolean);
       const hasServiceHeading = generalType || remaining.some(serviceKey);
       const sameId = matchesId || linkedByFooter || identities.some(identity => identity.key === 'id' && identity.value === note.id);
@@ -490,6 +537,11 @@
       rememberFooter(footer, page.number);
     }
     finishNote();
+    const accounted = new Set([...coverPages, ...notes.flatMap(record => [...record.pages]), ...coverage.flatMap(issue => issue.pages)]);
+    for (const page of pages) {
+      if (!page.problem && !accounted.has(page.number)) coverage.push({ pages: [page.number],
+        reason: 'Readable text was not assigned to an audited record. Check this page against the original PDF.' });
+    }
     return { notes, coverage };
   }
 

@@ -32,7 +32,7 @@
     return '';
   }
 
-  const noteHeaderFields = ['member', 'serviceDate', 'shiftTime'];
+  const noteHeaderFields = ['member', 'serviceDate', 'shiftTime', 'skillTime', 'staffName', 'signature', 'signedDate', 'goals', 'progress'];
 
   function textRows(fragments) {
     const rows = [];
@@ -201,6 +201,7 @@
       if (!right) continue;
       let body = fragments.filter(fragment => !consumed.has(fragment) && insideCell(fragment, right));
       let rows = textRows(body);
+      const skillTimes = skill ? rows.filter(row => skillTimeRow(row.text)).map(row => row.text) : [];
       if (skill && rows.length && rows.every(row => skillTimeRow(row.text))) {
         for (const fragment of body) consumed.add(fragment);
         const narrative = skillNarrativeCell(right, left, adjacent, cells);
@@ -219,6 +220,7 @@
         labelRow.text = label.text.replace(/:$/, '') + ': ' + narrativeRows.map(row => row.text).join(' ');
         fields.push(labelRow);
       } else {
+        if (skillTimes.length) fields.push({ y: labelRow.y + 0.1, x: label.x, text: 'Skill Building Time: ' + skillTimes.join(' ') });
         fields.push(labelRow);
         for (const [index, row] of narrativeRows.entries()) {
           const previous = narrativeRows[index - 1];
@@ -354,7 +356,7 @@
         continue;
       }
       const footer = resolveFooter(page.footer, note.footer);
-      const relation = footerRelation(note.footer, footer);
+      let relation = footerRelation(note.footer, footer);
       const finishedNumbering = note.footer?.kind === 'page' && note.footer.total === note.footer.index;
       if (relation === 'new' || finishedNumbering) finishNote();
       const generalType = page.lines.map(generalNoteType).find(Boolean);
@@ -369,6 +371,25 @@
           lines = lines.slice(header);
           if (relation !== 'continuation' && note.services.size) finishNote();
         }
+      }
+      const previousFields = splitNote(note.lines.join('\n'));
+      const incomingFields = splitNote(lines.join('\n'));
+      const changedHeader = ['serviceDate', 'shiftTime'].some(key => {
+        const before = previousFields[key]?.split('\n')[0]?.trim();
+        const after = incomingFields[key]?.split('\n')[0]?.trim();
+        if (!before || !after || before === after) return false;
+        if (key === 'serviceDate') return !frameworkDateKey(before) || frameworkDateKey(before) !== frameworkDateKey(after);
+        const first = shiftRange(before);
+        const second = shiftRange(after);
+        return !first || !second || first.start !== second.start || first.end !== second.end;
+      });
+      const incomingMember = incomingFields.member?.split('\n')[0]?.trim();
+      const differentMember = incomingMember && note.member && incomingMember !== note.member;
+      if (note.services.size && (changedHeader || differentMember)) {
+        if (relation === 'continuation') coverage.push({ pages: [...note.pages, page.number], boundary: true,
+          reason: 'Continuation numbering conflicts with the member, date, or shift header. The records were checked separately.' });
+        finishNote();
+        relation = 'new';
       }
       if (!lines.some(line => serviceKey(line) || noteIdentity(line)) &&
           lines.some(line => /^Included Members(?:\s+Progress Notes)?$|^Members Included in This Report$/i.test(line.replace(/\s+/g, ' ').trim())) &&
@@ -385,10 +406,11 @@
       const firstIdentity = noteIdentity(lines[0] ?? '');
       const matchesCurrent = Boolean(firstIdentity && note[firstIdentity.key] === firstIdentity.value);
       const linkedByFooter = relation === 'continuation' && (!firstIdentity || matchesCurrent || !note[firstIdentity.key]);
-      let start = matchesCurrent ? 1 : 0;
+      const matchesId = firstIdentity?.key === 'id' && matchesCurrent;
+      let start = matchesCurrent && (matchesId || linkedByFooter) ? 1 : 0;
       // A repeated identifier may be followed by other running form headers.
-      if (matchesCurrent || linkedByFooter) {
-        while (start < lines.length && ['metadata', ...noteHeaderFields].includes(headingKey(lines[start]))) {
+      if (matchesId || linkedByFooter) {
+        while (start < lines.length && ['metadata', 'member', 'serviceDate', 'shiftTime', 'staffName'].includes(headingKey(lines[start]))) {
           const line = lines[start];
           const identity = noteIdentity(line);
           if (identity && note[identity.key] && note[identity.key] !== identity.value) break;
@@ -407,7 +429,8 @@
         coverage.push({ pages: [page.number], reason: 'The bottom-left page number indicates a continuation, but its prior submission could not be linked.' });
         finishNote();
       }
-      const canContinue = note.openField && (!firstIdentity || matchesCurrent || linkedByFooter);
+      const canContinue = note.openField && (linkedByFooter ||
+        (firstIdentity?.key === 'id' && matchesCurrent));
       if (canContinue && start < lines.length && !headingKey(lines[start]) && !noteIdentity(lines[start])) {
         // Reopen the field after a bordered box ended at the prior page edge.
         note.lines.push(continuedHeading[note.openField]);
@@ -416,7 +439,7 @@
           start += 1;
         }
       }
-      if (start === lines.length && (canContinue || matchesCurrent || linkedByFooter)) {
+      if (start === lines.length && (canContinue || matchesId || linkedByFooter)) {
         note.pages.add(page.number);
         rememberFooter(footer, page.number);
         continue;
@@ -425,7 +448,7 @@
       const remaining = lines.slice(start);
       const identities = remaining.map(noteIdentity).filter(Boolean);
       const hasServiceHeading = generalType || remaining.some(serviceKey);
-      const sameId = matchesCurrent || linkedByFooter || identities.some(identity => identity.key === 'id' && identity.value === note.id);
+      const sameId = matchesId || linkedByFooter || identities.some(identity => identity.key === 'id' && identity.value === note.id);
       if (!hasServiceHeading && !identities.length && !canContinue && !linkedByFooter) {
         finishNote();
         coverage.push({ pages: [page.number], reason: 'Readable text had no recognizable service heading or note identifier. Check for a continuation page or an unrecognized layout.' });
@@ -440,6 +463,10 @@
       for (const line of remaining) {
         const identity = noteIdentity(line);
         const service = serviceKey(line);
+        const heading = headingKey(line);
+        const header = (heading === 'serviceDate' || heading === 'shiftTime') ? splitNote(line)[heading] : '';
+        const priorHeader = header && note.services.size ? splitNote(note.lines.join('\n'))[heading] : '';
+        if (!linkedByFooter && priorHeader && header && priorHeader.trim() !== header.trim()) finishNote();
         if (identity && note.services.size && note[identity.key] !== identity.value &&
             (note[identity.key] || (identity.key === 'id' && !linkedByFooter))) {
           finishNote();
@@ -466,66 +493,38 @@
     return { notes, coverage };
   }
 
-  function overnightMemoContext(sections) {
-    const sleep = overnightEvidence(sections.respite ?? '');
-    if (!sleep) return null;
-    const recorded = (sections.shiftTime ?? '').replace(/\s+/g, ' ').trim();
-    let feedback;
-    let suggestion;
-    if (!shiftRange(sections.shiftTime)) {
-      feedback = 'Sleep or overnight status was documented. The PDF did not yield a single clear start and end time for the 9 PM–midnight rule.';
-      suggestion = 'Check the original time field. “The shift ran from [recorded start time] to [recorded end time].”';
-    } else if (!isOvernightWindow(sections.shiftTime)) {
-      feedback = 'Sleep or overnight status was documented. The extracted shift time (' + recorded.slice(0, 100) +
-        ') falls outside or extends past the 9 PM–midnight rule.';
-      suggestion = 'Check that the recorded shift time is correct. If respite occurred while the member was awake, use the activity-specific prompts below.';
-    } else if (observedActivities.test(sections.respite)) {
-      feedback = 'Sleep or overnight status was documented alongside an activity. The activity details still receive the regular respite checks.';
-      suggestion = 'Use the prompts below to add any missing details about the documented activity.';
-    }
-    return feedback ? { label: 'Overnight rule status', feedback, quote: sleep, suggestion } : null;
-  }
-
   function auditNotes(notes) {
     let checked = 0;
     const exceptions = [];
-    const overnightPages = new Set();
-    const reviewedPages = new Set();
+    const records = [];
     for (const [index, note] of notes.entries()) {
       const text = note.lines.join('\n');
       const sections = splitNote(text);
       const pages = [...note.pages];
       const general = note.services.has('general');
-      if (!general && routineOvernightNote(sections)) {
-        for (const page of pages) overnightPages.add(page);
-        continue;
-      }
-      for (const page of pages) reviewedPages.add(page);
-      for (const service of general ? ['general'] : note.services) {
-        const isRespite = service === 'respite';
-        const groups = isRespite ? respiteAudit(sections, text) : skillAudit(sections, general ? '' : text, service);
-        const findings = groups.flatMap(group => group.findings);
-        if (findings.every(finding => finding.status === 'skip')) continue;
-        const flaggedGroups = groups.map(group => ({
-          title: group.activity && !general ? group.title : '',
-          activityName: group.activityName,
-          messages: group.findings.filter(finding => finding.status === 'review')
-        })).filter(group => group.messages.length);
-        const context = isRespite && flaggedGroups.length ? overnightMemoContext(sections) : null;
-        if (context) flaggedGroups[0].messages.unshift(context);
-        checked += 1;
-        if (flaggedGroups.length) exceptions.push({
+      const services = frameworkServicesForShift(sections, general ? ['general'] : note.services);
+      for (const { service, groups } of auditFunctionalRecord(sections, services)) {
+        if (!['integrity', 'administrative'].includes(service)) checked += 1;
+        const result = {
           number: index + 1, pages,
           member: note.member || uniqueHeaderValue(sections.member),
           serviceDate: uniqueHeaderValue(sections.serviceDate),
           shift: uniqueHeaderValue(sections.shiftTime),
           service,
-          label: general ? (note.generalType ? note.generalType + ' · ' : '') + 'General Summary'
-            : isRespite ? 'S5151/S5150 Summary' : 'Skill Building Activities (H2014)', groups: flaggedGroups
-        });
+          label: {
+            general: (note.generalType ? note.generalType + ' · ' : '') + 'General Summary',
+            respite: 'S5151/S5150 Summary', skills: 'Skill Building Activities (H2014)',
+            integrity: 'Documentation integrity', administrative: 'Administrative review'
+          }[service],
+          groups: groups.map(group => ({ title: group.activity ? group.title : '', activityName: group.activityName,
+            messages: group.findings }))
+        };
+        records.push(result);
+        const flagged = result.groups.filter(group => group.messages.some(message => message.status === 'review'));
+        if (flagged.length) exceptions.push({ ...result, groups: flagged });
       }
     }
-    return { checked, exceptions, overnightPages, reviewedPages };
+    return { checked, exceptions, records };
   }
 
   function pageLabel(pages) {
@@ -552,13 +551,10 @@
     return { key: date.toISOString().slice(0, 10), label: serviceDateFormat.format(date) };
   }
 
-  function memoReport(fileName, pages, audit, coverage) {
-    const unreadable = pages.filter(page => page.problem);
-    const relevantCoverage = coverage.filter(issue => !issue.boundary ||
-      issue.pages.some(page => !audit.overnightPages.has(page) || audit.reviewedPages.has(page)));
+  function groupMemoNotes(entries) {
     const notes = new Map();
     const days = new Map();
-    for (const exception of audit.exceptions) {
+    for (const exception of entries) {
       if (!notes.has(exception.number)) {
         const note = {
           title: pageLabel(exception.pages),
@@ -574,27 +570,35 @@
       }
       notes.get(exception.number).services.push(exception);
     }
+    return { count: notes.size, days: [...days.values()] };
+  }
+
+  function memoReport(fileName, pages, audit, coverage) {
+    const unreadable = pages.filter(page => page.problem);
+    const exceptions = groupMemoNotes(audit.exceptions);
     return {
       file: fileName.replace(/[\r\n]/g, ' '),
-      summary: notes.size + (notes.size === 1 ? ' note' : ' notes') + ' to review · ' +
-        audit.exceptions.length + ' flagged fields · ' + audit.checked + ' fields audited · ' + pages.length + ' PDF pages',
+      summary: exceptions.count + (exceptions.count === 1 ? ' note' : ' notes') + ' to review · ' +
+        audit.exceptions.length + ' flagged sections · ' + audit.checked + ' service sections checked · ' + pages.length + ' PDF pages',
       empty: audit.checked ? 'No content gaps were flagged in the audited sections.' :
-        audit.overnightPages.size ? 'No notes were flagged for content review. Check the coverage below.' : 'No service sections could be audited.',
-      days: [...days.values()],
+        'No service sections could be audited.',
+      days: exceptions.days,
+      allDays: groupMemoNotes(audit.records).days,
       coverage: [
         { title: 'Unreadable pages', items: unreadable.map(page => pageLabel([page.number]) + ': ' + page.problem) },
-        { title: 'Other coverage to verify', items: relevantCoverage.map(issue => pageLabel(issue.pages) + ': ' + issue.reason) }
+        { title: 'Other coverage to verify', items: coverage.map(issue => pageLabel(issue.pages) + ': ' + issue.reason) }
       ]
     };
   }
 
   function findingDetails(message) {
-    const items = [['Why it was flagged', message.feedback]];
+    const items = [];
+    if (message.feedback) items.push([message.status === 'review' ? 'Why clarification is needed' : 'Note', message.feedback]);
     if (message.quote) {
       const quote = message.quote.replace(/\s+/g, ' ');
       items.push(['Evidence', '“' + quote.slice(0, 300) + (quote.length > 300 ? '…' : '') + '”']);
     }
-    if (message.suggestion) items.push(['Suggested clarification', message.suggestion]);
+    if (message.suggestion) items.push(['Question for staff', message.suggestion]);
     return items;
   }
 
@@ -603,7 +607,7 @@
   function memoText(report) {
     const lines = ['BATCH PDF AUDIT — EXCEPTIONS MEMO', '', report.file, report.summary];
     if (!report.days.length) lines.push('', report.empty);
-    for (const day of report.days) {
+    for (const day of report.allDays) {
       lines.push('', '════════════════════════════════════════', day.label, '════════════════════════════════════════');
       for (const note of day.notes) {
         lines.push('', note.title, 'Member: ' + note.member, 'Date of service: ' + (note.date || 'Unclear in PDF'));
@@ -612,9 +616,10 @@
           lines.push('', service.label);
           for (const group of service.groups) {
             if (group.title) lines.push('', group.title);
-            lines.push('  ' + clarificationSummary(group.messages));
+            const missing = group.messages.filter(message => message.status === 'review');
+            if (missing.length) lines.push('  ' + clarificationSummary(missing));
             for (const message of group.messages) {
-              lines.push('', '  ' + message.label);
+              lines.push('', '  ' + message.label + ' · ' + frameworkStatusLabels[message.status]);
               for (const [label, content] of findingDetails(message)) lines.push('    ' + label + ': ' + content);
             }
           }
@@ -642,19 +647,11 @@
     addMemoText(memoView, 'p', report.file, 'memo-summary');
     addMemoText(memoView, 'p', report.summary, 'memo-summary');
     if (!report.days.length) addMemoText(memoView, 'p', report.empty);
-    for (const day of report.days) {
-      const group = addMemoText(memoView, 'section', '', 'memo-day');
-      const dayHeader = addMemoText(group, 'div', '', 'memo-day-header');
-      addMemoText(dayHeader, 'h4', day.label);
-      addMemoText(dayHeader, 'span', day.notes.length + (day.notes.length === 1 ? ' note to review' : ' notes to review'));
-      for (const note of day.notes) {
-        const card = addMemoText(group, 'article', '', 'memo-note');
-        const noteHeader = addMemoText(card, 'div', '', 'memo-note-header');
-        addMemoText(noteHeader, 'h5', note.member);
-        addMemoText(noteHeader, 'p', note.shift ? note.title + ' · Shift ' + note.shift : note.title, 'memo-locator');
-        const services = addMemoText(card, 'div', '', 'memo-services');
-        for (const service of note.services) renderMemoService(services, service);
-      }
+    renderMemoDays(memoView, report.days);
+    if (report.allDays.length) {
+      const all = addMemoText(memoView, 'details', '', 'activity-result');
+      addMemoText(all, 'summary', 'All audited results');
+      renderMemoDays(addMemoText(all, 'div', '', 'activity-details'), report.allDays, true);
     }
     const coverage = addMemoText(memoView, 'section', '', 'memo-coverage');
     addMemoText(coverage, 'h4', 'Page coverage');
@@ -668,15 +665,35 @@
     addMemoText(coverage, 'p', reviewReminder, 'meta');
   }
 
+  function renderMemoDays(parent, days, all = false) {
+    for (const day of days) {
+      const group = addMemoText(parent, 'section', '', 'memo-day');
+      const dayHeader = addMemoText(group, 'div', '', 'memo-day-header');
+      addMemoText(dayHeader, 'h4', day.label);
+      addMemoText(dayHeader, 'span', day.notes.length + (day.notes.length === 1 ? ' note' : ' notes') + (all ? ' audited' : ' to review'));
+      for (const note of day.notes) {
+        const card = addMemoText(group, 'article', '', 'memo-note');
+        const noteHeader = addMemoText(card, 'div', '', 'memo-note-header');
+        addMemoText(noteHeader, 'h5', note.member);
+        addMemoText(noteHeader, 'p', note.shift ? note.title + ' · Shift ' + note.shift : note.title, 'memo-locator');
+        const services = addMemoText(card, 'div', '', 'memo-services');
+        for (const service of note.services) renderMemoService(services, service);
+      }
+    }
+  }
+
   function renderMemoService(parent, service) {
     const section = addMemoText(parent, 'section', '', 'memo-service memo-service-' + service.service);
     if (service.groups.some(group => group.title)) addMemoText(section, 'h6', service.label);
     for (const group of service.groups) {
       const body = document.createElement('div');
-      section.append(activityDisclosure(group.activityName || group.title || service.label, group.messages, body, false));
+      const missing = group.messages.filter(message => message.status === 'review');
+      section.append(activityDisclosure(group.activityName || group.title || service.label, missing, body, false));
       for (const message of group.messages) {
         const finding = addMemoText(body, 'div', '', 'finding');
-        addMemoText(finding, 'strong', message.label);
+        const head = addMemoText(finding, 'div', '', 'finding-head');
+        addMemoText(head, 'strong', message.label);
+        addMemoText(head, 'span', frameworkStatusLabels[message.status], 'tag ' + message.status);
         for (const [label, content] of findingDetails(message)) {
           const row = addMemoText(finding, 'p', '');
           addMemoText(row, 'strong', label + ' ');
